@@ -21,9 +21,9 @@ import {
 import { storage } from "./storage";
 import { calculateNominationPromoQuote, normalizeNominationPromoCodes } from "./nomination-promos";
 import { normalizeImageCropPositions } from "./image-crop";
-import { getCompetitionNominationFeeCents } from "../shared/nomination-fee";
+import { calculateNominationHostShareCents, getCompetitionNominationFeeCents } from "../shared/nomination-fee";
 import { DEFAULT_TALENT_IMAGE_CROP_POSITION } from "../shared/image-crop";
-import { formatNominationPromoDiscount } from "../shared/nomination-promos";
+import { formatNominationPromoDiscount, type NominationPromoContext } from "../shared/nomination-promos";
 import {
   collectPublicNonprofitOrganizations,
   FEATURED_NONPROFIT_ORGANIZATIONS,
@@ -2467,6 +2467,18 @@ export async function registerRoutes(
     if (compMaxImages !== null && compMaxImages > globalMaxImages) compMaxImages = globalMaxImages;
     if (compMaxVideos !== null && compMaxVideos > globalMaxVideos) compMaxVideos = globalMaxVideos;
 
+    const parsedStartMs = parsed.data.startDate ? Date.parse(parsed.data.startDate) : Number.NaN;
+    const parsedEndMs = parsed.data.endDate ? Date.parse(parsed.data.endDate) : Number.NaN;
+    const parsedVotingStartMs = parsed.data.votingStartDate ? Date.parse(parsed.data.votingStartDate) : Number.NaN;
+    const parsedVotingEndMs = parsed.data.votingEndDate ? Date.parse(parsed.data.votingEndDate) : Number.NaN;
+    if (Number.isFinite(parsedStartMs) && Number.isFinite(parsedEndMs) && parsedStartMs > parsedEndMs) {
+      return res.status(400).json({ message: "Start date must be on or before the end date" });
+    }
+    const effectiveVotingEndMs = Number.isFinite(parsedVotingEndMs) ? parsedVotingEndMs : parsedEndMs;
+    if (Number.isFinite(parsedVotingStartMs) && Number.isFinite(effectiveVotingEndMs) && parsedVotingStartMs > effectiveVotingEndMs) {
+      return res.status(400).json({ message: "Voting start date must be on or before the end date" });
+    }
+
     const { hostUid: _hostUid, ...competitionData } = parsed.data;
     const comp = await storage.createCompetition({
       ...competitionData,
@@ -3728,6 +3740,15 @@ export async function registerRoutes(
     const compNominations = allSubmissions.filter(s => s.type === "nomination" && String(s.competitionId) === String(id));
     const nominationRevenue = compNominations.reduce((sum, s) => sum + (s.amountPaid || 0), 0);
     const paidNominations = compNominations.filter(s => s.amountPaid && s.amountPaid > 0).length;
+    const nominationHostShare = compNominations.reduce(
+      (sum, s) => sum + (
+        typeof s.hostShareCents === "number"
+          ? s.hostShareCents
+          : calculateNominationHostShareCents(s.amountPaid || 0, s.promoCode, comp.nominationHostShareRule)
+      ),
+      0,
+    );
+    const nominationPlatformShare = Math.max(0, nominationRevenue - nominationHostShare);
 
     res.json({
       competition: comp,
@@ -3738,6 +3759,8 @@ export async function registerRoutes(
       freeVoteMultiplier,
       voteRevenue,
       nominationRevenue,
+      nominationHostShare,
+      nominationPlatformShare,
       totalRevenue: voteRevenue + nominationRevenue,
       totalNominations: compNominations.length,
       paidNominations,
@@ -4217,6 +4240,15 @@ export async function registerRoutes(
       const compNominations = allSubmissions.filter(s => s.type === "nomination" && String(s.competitionId) === String(id));
       const nominationRevenue = compNominations.reduce((sum, s) => sum + (s.amountPaid || 0), 0);
       const paidNominations = compNominations.filter(s => s.amountPaid && s.amountPaid > 0).length;
+      const nominationHostShare = compNominations.reduce(
+        (sum, s) => sum + (
+          typeof s.hostShareCents === "number"
+            ? s.hostShareCents
+            : calculateNominationHostShareCents(s.amountPaid || 0, s.promoCode, comp.nominationHostShareRule)
+        ),
+        0,
+      );
+      const nominationPlatformShare = Math.max(0, nominationRevenue - nominationHostShare);
 
       const leaderboard = contestantsData
         .sort((a, b) => b.voteCount - a.voteCount)
@@ -4236,6 +4268,8 @@ export async function registerRoutes(
         totalContestants: contestantsData.length,
         voteRevenue,
         nominationRevenue,
+        nominationHostShare,
+        nominationPlatformShare,
         totalRevenue: voteRevenue + nominationRevenue,
         totalNominations: compNominations.length,
         paidNominations,
@@ -6351,6 +6385,7 @@ export async function registerRoutes(
       if (!code) return res.status(400).json({ valid: false });
       const settings = await firestoreJoinSettings.get();
       let nominationFee = settings.nominationFee;
+      let parsedCompetitionId: number | null = null;
       if (req.body.competitionId !== undefined && req.body.competitionId !== null) {
         const competitionId = Number(req.body.competitionId);
         if (!Number.isSafeInteger(competitionId) || competitionId <= 0) {
@@ -6358,9 +6393,13 @@ export async function registerRoutes(
         }
         const competition = await storage.getCompetition(competitionId);
         if (!competition) return res.status(404).json({ valid: false, message: "Competition not found" });
+        parsedCompetitionId = competitionId;
         nominationFee = getCompetitionNominationFeeCents(competition.nominationFee, nominationFee);
       }
-      const quote = calculateNominationPromoQuote(nominationFee, code, settings);
+      const quote = calculateNominationPromoQuote(nominationFee, code, settings, {
+        competitionId: parsedCompetitionId,
+        purpose: "nominate",
+      });
       if (!quote.valid || !quote.promoCode) return res.json({ valid: false });
       res.json({
         valid: true,
@@ -6901,6 +6940,19 @@ export async function registerRoutes(
         referralCode: resolvedReferralCode,
         promoCode: nominationQuote.promoCode,
         promoDiscountAmount: nominationQuote.discountAmountCents,
+        hostShareCents: calculateNominationHostShareCents(
+          amountPaid,
+          nominationQuote.promoCode,
+          targetCompetition.nominationHostShareRule,
+        ),
+        platformShareCents: Math.max(
+          0,
+          amountPaid - calculateNominationHostShareCents(
+            amountPaid,
+            nominationQuote.promoCode,
+            targetCompetition.nominationHostShareRule,
+          ),
+        ),
         nominationStatus: "joined",
       });
 
@@ -7646,13 +7698,21 @@ export async function registerRoutes(
     };
   }
 
-  async function resolveAppManagedPromoDiscountForCheckout(code: unknown, subtotalCents: number) {
+  async function resolveAppManagedPromoDiscountForCheckout(
+    code: unknown,
+    subtotalCents: number,
+    context?: NominationPromoContext,
+  ) {
     const settingsDoc = await getFirestore().collection("joinSettings").doc("global").get();
-    return resolveAppManagedPromoDiscountFromSettings(code, subtotalCents, settingsDoc.data() || {});
+    return resolveAppManagedPromoDiscountFromSettings(code, subtotalCents, settingsDoc.data() || {}, context);
   }
 
-  async function resolveCheckoutPromoDiscount(code: unknown, subtotalCents: number) {
-    const appPromo = await resolveAppManagedPromoDiscountForCheckout(code, subtotalCents);
+  async function resolveCheckoutPromoDiscount(
+    code: unknown,
+    subtotalCents: number,
+    context?: NominationPromoContext,
+  ) {
+    const appPromo = await resolveAppManagedPromoDiscountForCheckout(code, subtotalCents, context);
     if (appPromo) return appPromo;
     const paymentConfig = await getBuyerPaymentConfig();
     if (paymentConfig.provider !== "stripe") return null;
@@ -7776,7 +7836,10 @@ export async function registerRoutes(
     };
     if (!input.promoCode?.trim()) return applyGuestVoteDiscount(base);
 
-    const promo = await resolveCheckoutPromoDiscount(input.promoCode, base.subtotalCents);
+    const promo = await resolveCheckoutPromoDiscount(input.promoCode, base.subtotalCents, {
+      competitionId,
+      purpose: "vote",
+    });
     if (!promo) throw new VotePromoCodeError("This promo code is invalid or inactive.");
     return applyGuestVoteDiscount(base, promo);
   }
@@ -7821,7 +7884,10 @@ export async function registerRoutes(
         throw Object.assign(new Error("This join application does not require payment"), { status: 400 });
       }
       const promo = input.promoCode
-        ? await resolveCheckoutPromoDiscount(input.promoCode, settings.price)
+        ? await resolveCheckoutPromoDiscount(input.promoCode, settings.price, {
+            competitionId: input.competitionId ?? null,
+            purpose: "join",
+          })
         : null;
       if (input.promoCode && !promo) throw new VotePromoCodeError("This promo code is invalid or inactive.");
       return {
@@ -7835,6 +7901,7 @@ export async function registerRoutes(
     if (input.purpose === "nominate") {
       const settings = await firestoreJoinSettings.get();
       let nominationFee = settings.nominationFee;
+      let resolvedCompetitionId: number | null = null;
       if (input.competitionId !== undefined) {
         const competitionId = Number(input.competitionId);
         if (!Number.isSafeInteger(competitionId) || competitionId <= 0) {
@@ -7842,10 +7909,14 @@ export async function registerRoutes(
         }
         const competition = await storage.getCompetition(competitionId);
         if (!competition) throw Object.assign(new Error("Competition not found"), { status: 404 });
+        resolvedCompetitionId = competitionId;
         nominationFee = getCompetitionNominationFeeCents(competition.nominationFee, nominationFee);
       }
       const promo = input.promoCode
-        ? await resolveCheckoutPromoDiscount(input.promoCode, nominationFee)
+        ? await resolveCheckoutPromoDiscount(input.promoCode, nominationFee, {
+            competitionId: resolvedCompetitionId,
+            purpose: "nominate",
+          })
         : null;
       if (input.promoCode && !promo) throw new VotePromoCodeError("This promo code is invalid or inactive.");
       return {
@@ -7868,7 +7939,10 @@ export async function registerRoutes(
     }
     const baseAmountCents = Math.round(Number(selected.price) * 100);
     const promo = input.promoCode
-      ? await resolveCheckoutPromoDiscount(input.promoCode, baseAmountCents)
+      ? await resolveCheckoutPromoDiscount(input.promoCode, baseAmountCents, {
+          competitionId: input.competitionId ?? null,
+          purpose: "host",
+        })
       : null;
     if (input.promoCode && !promo) throw new VotePromoCodeError("This promo code is invalid or inactive.");
     return {
@@ -7906,7 +7980,10 @@ export async function registerRoutes(
       subtotalCents = providerCharge.amountCents;
     }
 
-    const appPromo = await resolveAppManagedPromoDiscountForCheckout(code, subtotalCents);
+    const appPromo = await resolveAppManagedPromoDiscountForCheckout(code, subtotalCents, {
+      competitionId: input.competitionId ?? null,
+      purpose: input.purpose,
+    });
     if (appPromo) {
       const quote = voteCharge ? applyGuestVoteDiscount(voteCharge, appPromo) : null;
       const discountAmountCents = Math.min(subtotalCents, appPromo.discountAmountCents);

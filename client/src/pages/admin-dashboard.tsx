@@ -1090,6 +1090,18 @@ export default function AdminDashboard({ user }: { user: any }) {
         }
       }
 
+      const parsedStartMs = !startDateTbd && startDate ? Date.parse(startDate) : Number.NaN;
+      const parsedEndMs = !endDateTbd && endDate ? Date.parse(endDate) : Number.NaN;
+      const parsedVotingStartMs = votingStartDate ? Date.parse(votingStartDate) : Number.NaN;
+      const parsedVotingEndMs = votingEndDate ? Date.parse(votingEndDate) : Number.NaN;
+      if (Number.isFinite(parsedStartMs) && Number.isFinite(parsedEndMs) && parsedStartMs > parsedEndMs) {
+        throw new Error("Start date must be on or before the end date.");
+      }
+      const effectiveVotingEndMs = Number.isFinite(parsedVotingEndMs) ? parsedVotingEndMs : parsedEndMs;
+      if (Number.isFinite(parsedVotingStartMs) && Number.isFinite(effectiveVotingEndMs) && parsedVotingStartMs > effectiveVotingEndMs) {
+        throw new Error("Voting start date must be on or before the end date.");
+      }
+
       const payload: any = {
         title,
         description,
@@ -3007,6 +3019,8 @@ export default function AdminDashboard({ user }: { user: any }) {
                           discountType: promoDraftDiscountType,
                           discountValue,
                           isActive: existing?.isActive ?? true,
+                          ...(existing?.competitionId != null ? { competitionId: existing.competitionId } : {}),
+                          ...(existing?.purposes?.length ? { purposes: existing.purposes } : {}),
                         };
                         const nextCodes = editingPromoCodeId
                           ? currentCodes.map((promo) => promo.id === editingPromoCodeId ? nextPromo : promo)
@@ -3120,6 +3134,16 @@ export default function AdminDashboard({ user }: { user: any }) {
                                   <Badge className={promo.isActive ? "border-0 bg-green-500/15 text-green-300" : "border-0 bg-white/10 text-white/50"}>
                                     {promo.isActive ? "Active" : "Disabled"}
                                   </Badge>
+                                  {promo.competitionId != null && (
+                                    <Badge className="border-0 bg-orange-500/15 text-orange-300">
+                                      {competitions?.find((c) => c.id === promo.competitionId)?.title || `Competition #${promo.competitionId}`}
+                                    </Badge>
+                                  )}
+                                  {promo.purposes?.length === 1 && promo.purposes[0] === "nominate" && (
+                                    <Badge className="border-0 bg-white/10 text-white/70">
+                                      Nominations only
+                                    </Badge>
+                                  )}
                                 </div>
                                 <p className="mt-1 text-xs text-white/45">{formatNominationPromoDiscount(promo)}</p>
                               </div>

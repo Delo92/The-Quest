@@ -1,3 +1,5 @@
+import type { NominationHostShareRule } from "./nomination-fee";
+
 export interface CompetitionStage {
   id: string;
   order: number;
@@ -34,6 +36,7 @@ export interface Competition {
   status: string;
   voteCost: number;
   nominationFee?: number | null;
+  nominationHostShareRule?: NominationHostShareRule | null;
   maxVotesPerDay: number;
   maxImagesPerContestant: number | null;
   maxVideosPerContestant: number | null;

@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import type {
   NominationPromoCode,
+  NominationPromoContext,
   NominationPromoDiscountType,
   NominationPromoQuote,
+  PromoCheckoutPurpose,
 } from "../shared/nomination-promos";
 
 const MAX_PROMO_CODES = 200;
 const PROMO_CODE_PATTERN = /^#?[A-Z0-9][A-Z0-9_-]{1,39}$/;
+const ALLOWED_PURPOSES = new Set<PromoCheckoutPurpose>(["nominate", "vote", "join", "host"]);
 
 export class PromoCodeConfigurationError extends Error {
   status = 400;
@@ -74,12 +77,36 @@ export function normalizeNominationPromoCodes(value: unknown): NominationPromoCo
       discountValue = value;
     }
 
+    let competitionId: number | null | undefined = undefined;
+    if (raw.competitionId !== undefined && raw.competitionId !== null && raw.competitionId !== "") {
+      const parsedCompetitionId = Number(raw.competitionId);
+      if (!Number.isSafeInteger(parsedCompetitionId) || parsedCompetitionId <= 0) {
+        throw new PromoCodeConfigurationError(`Promo code ${code} has an invalid competition restriction.`);
+      }
+      competitionId = parsedCompetitionId;
+    }
+
+    let purposes: PromoCheckoutPurpose[] | null | undefined = undefined;
+    if (Array.isArray(raw.purposes) && raw.purposes.length > 0) {
+      const normalizedPurposes = Array.from(new Set(
+        raw.purposes
+          .map((item) => (typeof item === "string" ? item.trim().toLowerCase() : ""))
+          .filter((item): item is PromoCheckoutPurpose => ALLOWED_PURPOSES.has(item as PromoCheckoutPurpose)),
+      ));
+      if (normalizedPurposes.length !== raw.purposes.length) {
+        throw new PromoCodeConfigurationError(`Promo code ${code} has an unsupported checkout scope.`);
+      }
+      purposes = normalizedPurposes;
+    }
+
     return {
       id,
       code,
       discountType,
       discountValue,
       isActive: raw.isActive !== false,
+      ...(competitionId !== undefined ? { competitionId } : {}),
+      ...(purposes !== undefined ? { purposes } : {}),
     };
   });
 }
@@ -104,6 +131,20 @@ export function getNominationPromoCodes(settings: {
   }]);
 }
 
+function matchesPromoScope(promo: NominationPromoCode, context?: NominationPromoContext): boolean {
+  if (promo.competitionId != null) {
+    if (context?.competitionId == null || Number(context.competitionId) !== Number(promo.competitionId)) {
+      return false;
+    }
+  }
+  if (Array.isArray(promo.purposes) && promo.purposes.length > 0) {
+    if (!context?.purpose || !promo.purposes.includes(context.purpose)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function calculateNominationPromoQuote(
   originalAmountCents: number,
   code: unknown,
@@ -111,13 +152,16 @@ export function calculateNominationPromoQuote(
     nominationPromoCodes?: unknown;
     freeNominationPromoCode?: unknown;
   },
+  context?: NominationPromoContext,
 ): NominationPromoQuote {
   const original = Number.isFinite(originalAmountCents)
     ? Math.max(0, Math.round(originalAmountCents))
     : 0;
   const normalizedCode = normalizeCode(code);
   const promoCode = normalizedCode
-    ? getNominationPromoCodes(settings).find((promo) => promo.isActive && promo.code === normalizedCode) || null
+    ? getNominationPromoCodes(settings).find(
+        (promo) => promo.isActive && promo.code === normalizedCode && matchesPromoScope(promo, context),
+      ) || null
     : null;
 
   let discountAmountCents = 0;

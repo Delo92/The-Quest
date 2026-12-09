@@ -2,6 +2,7 @@ import admin from "firebase-admin";
 import crypto from "crypto";
 import { getFirestore } from "./firebase-admin";
 import type { CompetitionStage } from "../shared/schema";
+import type { NominationHostShareRule } from "../shared/nomination-fee";
 import { normalizeNominationPromoCodes } from "./nomination-promos";
 import type { NominationPromoCode } from "../shared/nomination-promos";
 import { nextReferralUsageCount } from "./referral-code-notification";
@@ -91,6 +92,7 @@ export interface FirestoreCompetition {
   status: string;
   voteCost: number;
   nominationFee?: number | null;
+  nominationHostShareRule?: NominationHostShareRule | null;
   maxVotesPerDay: number;
   maxImagesPerContestant: number | null;
   maxVideosPerContestant: number | null;
@@ -384,6 +386,8 @@ export interface FirestoreJoinSubmission {
   referralCode?: string | null;
   promoCode?: string | null;
   promoDiscountAmount?: number;
+  hostShareCents?: number;
+  platformShareCents?: number;
 }
 
 export interface FirestoreHostSettings {

@@ -45,6 +45,14 @@ type FinancialOverview = {
     }>;
     votes: { freeVoteCount: number; paidVoteCount: number; totalVoteCount: number };
     paidVoting: { revenueCents: number; purchaseCount: number; purchasedVoteCount: number };
+    nominationEarnings?: {
+      revenueCents: number;
+      paidCount: number;
+      promoCount: number;
+      hostShareCents: number;
+      platformShareCents: number;
+      hasHostShareRule?: boolean;
+    };
     paidVoteDetails: Array<{
       id: number;
       contestantName: string;
@@ -272,6 +280,17 @@ export default function AdminFinancialOverview({
                         <div className="rounded-md bg-white/[0.04] p-3"><span className="text-white/40">Contestant share</span><strong className="mt-1 block text-white">{money(competition.contestantShareCents)}</strong></div>
                         <div className="rounded-md bg-orange-400/[0.07] p-3"><span className="text-white/50">The Quest’s match total</span><strong className="mt-1 block text-orange-200">{money(competition.platformMatchDueCents)}</strong></div>
                         <div className="rounded-md bg-white/[0.04] p-3"><span className="text-white/40">Vote contributions</span><strong className="mt-1 block text-white">{competition.paidVoting.purchaseCount.toLocaleString()}</strong></div>
+                        {competition.nominationEarnings && (competition.nominationEarnings.paidCount > 0 || competition.nominationEarnings.hasHostShareRule) && (
+                          <div className="rounded-md bg-orange-400/[0.07] p-3">
+                            <span className="text-white/50">Nomination host share</span>
+                            <strong className="mt-1 block text-orange-200">
+                              {money(competition.nominationEarnings.hostShareCents)}
+                              <span className="ml-1 text-[10px] font-normal text-white/45">
+                                ({competition.nominationEarnings.paidCount} paid · {money(competition.nominationEarnings.revenueCents)} gross)
+                              </span>
+                            </strong>
+                          </div>
+                        )}
                       </div>
                       <div className="rounded-md border border-white/10 p-3 text-xs text-white/55">
                         <div className="flex justify-between gap-3"><span>Votes supported by donations</span><span className="tabular-nums text-white">{competition.paidVoting.purchasedVoteCount.toLocaleString()}</span></div>

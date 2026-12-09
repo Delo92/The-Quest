@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { calculateNominationPromoQuote } from "./nomination-promos";
+import type { NominationPromoContext } from "../shared/nomination-promos";
 
 export class VotePromoCodeError extends Error {
   status = 400;
@@ -18,11 +19,12 @@ export function resolveAppManagedPromoDiscount(
     nominationPromoCodes?: unknown;
     freeNominationPromoCode?: unknown;
   },
+  context?: NominationPromoContext,
 ): VotePromoDiscount | null {
   const code = typeof rawCode === "string" ? rawCode.trim().replace(/\s+/g, "").toUpperCase() : "";
   if (!code) return null;
 
-  const quote = calculateNominationPromoQuote(subtotalCents, code, settings);
+  const quote = calculateNominationPromoQuote(subtotalCents, code, settings, context);
   if (!quote.valid || !quote.promoCode || quote.discountAmountCents <= 0) return null;
 
   const discountLabel = quote.promoCode.discountType === "free"

@@ -87,3 +87,44 @@ test("uses the old single free code only when a multi-code list is absent", () =
     freeNominationPromoCode: "OLDCODE",
   }), []);
 });
+
+test("enforces competition and purpose scope on promo codes like EJDASTARR", () => {
+  const settings = {
+    nominationPromoCodes: normalizeNominationPromoCodes([
+      {
+        id: "ejdastarr-raplahoma-undisputed",
+        code: "EJDASTARR",
+        discountType: "fixed",
+        discountValue: 5000,
+        isActive: true,
+        competitionId: 13,
+        purposes: ["nominate"],
+      },
+    ]),
+  };
+
+  // Valid for Raplahoma Undisputed (id 13) nominations: $80 -> $30
+  const validQuote = calculateNominationPromoQuote(8000, "ejdastarr", settings, {
+    competitionId: 13,
+    purpose: "nominate",
+  });
+  assert.equal(validQuote.valid, true);
+  assert.equal(validQuote.discountAmountCents, 5000);
+  assert.equal(validQuote.finalAmountCents, 3000);
+
+  // Rejected for a different competition
+  const wrongCompetition = calculateNominationPromoQuote(1000, "EJDASTARR", settings, {
+    competitionId: 7,
+    purpose: "nominate",
+  });
+  assert.equal(wrongCompetition.valid, false);
+  assert.equal(wrongCompetition.finalAmountCents, 1000);
+
+  // Rejected for vote checkout even on the same competition
+  const wrongPurpose = calculateNominationPromoQuote(3000, "EJDASTARR", settings, {
+    competitionId: 13,
+    purpose: "vote",
+  });
+  assert.equal(wrongPurpose.valid, false);
+  assert.equal(wrongPurpose.finalAmountCents, 3000);
+});

@@ -1,4 +1,5 @@
 export type NominationPromoDiscountType = "free" | "percentage" | "fixed";
+export type PromoCheckoutPurpose = "nominate" | "vote" | "join" | "host";
 
 export interface NominationPromoCode {
   id: string;
@@ -7,6 +8,15 @@ export interface NominationPromoCode {
   /** Percentage points for percentage discounts; cents for fixed discounts. */
   discountValue: number;
   isActive: boolean;
+  /** Optional competition ID restriction; when set, the code only applies to this competition. */
+  competitionId?: number | null;
+  /** Optional checkout purpose restriction; when set, the code only applies to these flows. */
+  purposes?: PromoCheckoutPurpose[] | null;
+}
+
+export interface NominationPromoContext {
+  competitionId?: number | null;
+  purpose?: PromoCheckoutPurpose;
 }
 
 export interface NominationPromoQuote {

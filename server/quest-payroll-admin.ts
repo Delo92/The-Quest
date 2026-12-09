@@ -3,6 +3,8 @@ import { Timestamp } from "firebase-admin/firestore";
 import { getFirestore } from "./firebase-admin";
 import { firebaseAuth, requireAdmin, requireHost } from "./auth-middleware";
 import { storage } from "./storage";
+import { firestoreJoinSubmissions } from "./firestore-collections";
+import { calculateNominationHostShareCents } from "@shared/nomination-fee";
 import { runMonthlyPayouts } from "./quest-payout-job";
 import { finalVotingDeadline, hasTaxInfoBeforeDeadline } from "./quest-tax-donations";
 import {
@@ -216,10 +218,11 @@ function displayName(profile: any, fallback = "Unknown") {
 }
 
 async function buildFinancialOverview() {
-  const [competitions, allContestants, profiles, payeesSnap, ledgerSnap, transactionsSnap, batchesSnap] = await Promise.all([
+  const [competitions, allContestants, profiles, allJoinSubmissions, payeesSnap, ledgerSnap, transactionsSnap, batchesSnap] = await Promise.all([
     storage.getCompetitions(),
     storage.getAllContestants(),
     storage.getAllTalentProfiles(),
+    firestoreJoinSubmissions.getAll(),
     db().collection(PAYEES).get(),
     db().collection(LEDGER).get(),
     db().collection(TRANSACTIONS).get(),
@@ -337,6 +340,25 @@ async function buildFinancialOverview() {
       };
     });
     const paidVoteRevenueCents = purchases.reduce((sum, purchase: any) => sum + numericCents(purchase.amount), 0);
+    const compNominations = allJoinSubmissions.filter(
+      (submission) => submission.type === "nomination" && Number(submission.competitionId) === competition.id,
+    );
+    const paidNominations = compNominations.filter((submission) => numericCents(submission.amountPaid) > 0);
+    const nominationRevenueCents = paidNominations.reduce((sum, submission) => sum + numericCents(submission.amountPaid), 0);
+    const nominationHostShareCents = paidNominations.reduce(
+      (sum, submission) => sum + (
+        typeof submission.hostShareCents === "number"
+          ? numericCents(submission.hostShareCents)
+          : calculateNominationHostShareCents(
+              numericCents(submission.amountPaid),
+              submission.promoCode,
+              competition.nominationHostShareRule,
+            )
+      ),
+      0,
+    );
+    const nominationPlatformShareCents = Math.max(0, nominationRevenueCents - nominationHostShareCents);
+    const promoNominationCount = paidNominations.filter((submission) => Boolean(submission.promoCode)).length;
     const hostShareCents = hostEntries.reduce((sum, entry: any) => sum + numericCents(entry.grossCents), 0);
     const hostNonprofitCents = hostEntries.reduce((sum, entry: any) => sum + numericCents(entry.nonprofitCents), 0);
     const hostDeclaredRate = effectiveNonprofitContributionRate(hostProfile?.nonprofitDeclaration?.contributionRate);
@@ -414,6 +436,14 @@ async function buildFinancialOverview() {
         revenueCents: paidVoteRevenueCents,
         purchaseCount: purchases.length,
         purchasedVoteCount: paidVoteCount,
+      },
+      nominationEarnings: {
+        revenueCents: nominationRevenueCents,
+        paidCount: paidNominations.length,
+        promoCount: promoNominationCount,
+        hostShareCents: nominationHostShareCents,
+        platformShareCents: nominationPlatformShareCents,
+        hasHostShareRule: Boolean(competition.nominationHostShareRule),
       },
       paidVoteDetails: purchases
         .map((purchase: any) => {
