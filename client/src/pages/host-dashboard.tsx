@@ -575,9 +575,10 @@ export default function HostDashboard({ user, demoMode = false }: { user: any; d
   ];
   const hostRate = Number(financialOverview?.earnings?.charityPercentage
     ?? DEFAULT_NONPROFIT_CONTRIBUTION_PERCENT);
+  const hostNominationShareCents = Number(financialOverview?.competitions?.reduce((sum: number, item: any) => sum + Number(item.nominationEarnings?.hostShareCents || 0), 0) || 0);
   const hostEarningsCents = Number(financialOverview?.earnings?.grossCents
     ?? financialOverview?.competitions?.reduce((sum: number, item: any) => sum + Number(item.hostShareCents || 0), 0)
-    ?? 0);
+    ?? 0) + hostNominationShareCents;
   const hostRecordedNonprofitCents = Number(financialOverview?.earnings?.nonprofitCents
     ?? financialOverview?.competitions?.reduce((sum: number, item: any) => sum + Number(item.hostNonprofitCents || 0), 0)
     ?? 0);
@@ -1589,7 +1590,7 @@ export default function HostDashboard({ user, demoMode = false }: { user: any; d
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
-                  ["Host share", financialOverview?.competitions?.reduce((sum: number, item: any) => sum + Number(item.hostShareCents || 0), 0)],
+                  ["Host share", financialOverview?.competitions?.reduce((sum: number, item: any) => sum + Number(item.hostShareCents || 0) + Number(item.nominationEarnings?.hostShareCents || 0), 0)],
                   ["Vote donations", financialOverview?.competitions?.reduce((sum: number, item: any) => sum + Number(item.paidVoting?.revenueCents || 0), 0)],
                   ["Pending payouts", financialOverview?.pendingPayouts?.reduce((sum: number, item: any) => sum + Number(item.netCents || 0), 0)],
                   ["Contestant share", financialOverview?.competitions?.reduce((sum: number, item: any) => sum + Number(item.contestantShareCents || 0), 0)],
