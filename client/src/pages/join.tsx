@@ -586,6 +586,47 @@ export default function JoinPage() {
       .finally(() => setProcessing(false));
   }, [searchString, toast]);
 
+  const applyPaymentCode = async () => {
+                    const codeToApply = (referralCode || promoCode).trim();
+                    if (!codeToApply) return;
+                    setReferralChecking(true);
+                    try {
+                      const response = await apiRequest("POST", "/api/payment/validate-code", {
+                        purpose: "nominate",
+                        code: codeToApply,
+                        competitionId: selectedCompetitionId,
+                      });
+                      const data = await response.json();
+                      if (!response.ok || !data.valid) throw new Error(data.message || "Invalid code.");
+                      const applied = {
+                        kind: data.kind as "discount" | "referral",
+                        code: data.code as string,
+                        discountLabel: data.discountLabel || null,
+                        discountAmountCents: Number(data.discountAmountCents || 0),
+                        finalAmountCents: Number(data.totalAmountCents ?? originalPaymentAmount),
+                      };
+                      setAppliedPromo(applied);
+                      setPromoCode(applied.kind === "discount" ? applied.code : "");
+                      setReferralCode(applied.kind === "referral" ? applied.code : "");
+                      if (applied.kind === "referral") localStorage.setItem("hfc_ref", applied.code);
+                      else localStorage.removeItem("hfc_ref");
+                      toast({
+                        title: applied.kind === "discount" ? "Discount applied" : "Referral tracked",
+                        description: applied.kind === "discount"
+                          ? `${applied.discountLabel || "Discount"}; $${(applied.finalAmountCents / 100).toFixed(2)} is due.`
+                          : "The referral is recorded without changing the registration donation.",
+                      });
+                    } catch (error: any) {
+                      toast({
+                        title: "Code not applied",
+                        description: error.message?.replace(/^\d+:\s*/, "") || "Could not validate the code.",
+                        variant: "destructive",
+                      });
+                    } finally {
+                      setReferralChecking(false);
+                    }
+                  };
+
   const handlePayClick = useCallback(() => {
     if (!validateForm()) return;
     if (needsPayment) {
@@ -878,46 +919,7 @@ export default function JoinPage() {
                 <button
                   type="button"
                   disabled={referralChecking || !selectedCompetitionId || !(referralCode || promoCode).trim()}
-                  onClick={async () => {
-                    const codeToApply = (referralCode || promoCode).trim();
-                    if (!codeToApply) return;
-                    setReferralChecking(true);
-                    try {
-                      const response = await apiRequest("POST", "/api/payment/validate-code", {
-                        purpose: "nominate",
-                        code: codeToApply,
-                        competitionId: selectedCompetitionId,
-                      });
-                      const data = await response.json();
-                      if (!response.ok || !data.valid) throw new Error(data.message || "Invalid code.");
-                      const applied = {
-                        kind: data.kind as "discount" | "referral",
-                        code: data.code as string,
-                        discountLabel: data.discountLabel || null,
-                        discountAmountCents: Number(data.discountAmountCents || 0),
-                        finalAmountCents: Number(data.totalAmountCents ?? originalPaymentAmount),
-                      };
-                      setAppliedPromo(applied);
-                      setPromoCode(applied.kind === "discount" ? applied.code : "");
-                      setReferralCode(applied.kind === "referral" ? applied.code : "");
-                      if (applied.kind === "referral") localStorage.setItem("hfc_ref", applied.code);
-                      else localStorage.removeItem("hfc_ref");
-                      toast({
-                        title: applied.kind === "discount" ? "Discount applied" : "Referral tracked",
-                        description: applied.kind === "discount"
-                          ? `${applied.discountLabel || "Discount"}; $${(applied.finalAmountCents / 100).toFixed(2)} is due.`
-                          : "The referral is recorded without changing the registration donation.",
-                      });
-                    } catch (error: any) {
-                      toast({
-                        title: "Code not applied",
-                        description: error.message?.replace(/^\d+:\s*/, "") || "Could not validate the code.",
-                        variant: "destructive",
-                      });
-                    } finally {
-                      setReferralChecking(false);
-                    }
-                  }}
+                  onClick={applyPaymentCode}
                   className="min-h-11 border border-[#FF5A09]/40 bg-[#FF5A09]/10 px-5 text-xs uppercase tracking-wider text-[#FF5A09] disabled:opacity-40"
                   data-testid="button-apply-referral-code"
                 >
@@ -1427,9 +1429,34 @@ export default function JoinPage() {
                 </button>
               </div>
             ) : (
-              <p className="mt-3 text-xs text-white/50">
-                Enter a promo or referral code above to apply it.
-              </p>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <Input
+                  aria-label="Promo or referral code"
+                  value={referralCode || promoCode}
+                  onChange={(e) => {
+                    const val = e.target.value.trim().toUpperCase();
+                    setReferralCode(val);
+                    setPromoCode(val);
+                    setAppliedPromo(null);
+                    localStorage.removeItem("hfc_ref");
+                    paymentIdempotencyKey.current = crypto.randomUUID();
+                  }}
+                  className="min-w-0 flex-1 bg-white/[0.08] border-white/20 text-white"
+                  placeholder="Promo or referral code"
+                  autoComplete="off"
+                  maxLength={40}
+                  data-testid="input-checkout-code"
+                />
+                <button
+                  type="button"
+                  disabled={referralChecking || !selectedCompetitionId || !(referralCode || promoCode).trim()}
+                  onClick={applyPaymentCode}
+                  className="min-h-11 border border-[#FF5A09]/40 bg-[#FF5A09]/10 px-5 text-xs uppercase tracking-wider text-[#FF5A09] disabled:opacity-40"
+                  data-testid="button-checkout-apply-code"
+                >
+                  {referralChecking ? "Checking..." : "Apply"}
+                </button>
+              </div>
             )}
           </section>
         )}
