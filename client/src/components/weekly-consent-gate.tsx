@@ -34,6 +34,7 @@ export function WeeklyConsentGate({ children }: { children: React.ReactNode }) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const [checked, setChecked] = useState(false);
+  const [termsChecked, setTermsChecked] = useState(false);
   const eligibleAccount = user?.level === 2 || user?.level === 3;
   const consentQuery = useQuery({
     queryKey: weeklyConsentQueryKey(user?.uid || ""),
@@ -152,6 +153,24 @@ export function WeeklyConsentGate({ children }: { children: React.ReactNode }) {
             <span>I have read and agree to this week’s marketing-guidelines agreement.</span>
           </label>
 
+          <label className="flex cursor-pointer items-start gap-3 rounded-md border border-white/15 bg-white/[0.03] p-4 text-sm leading-relaxed text-white/80">
+            <Checkbox
+              id="weekly-terms-and-conditions-agreement"
+              checked={termsChecked}
+              onCheckedChange={(value) => setTermsChecked(value === true)}
+              aria-required="true"
+              className="mt-0.5 shrink-0 border-white/40 data-[state=checked]:border-[#FF5A09] data-[state=checked]:bg-[#FF5A09]"
+              data-testid="checkbox-weekly-terms-and-conditions"
+            />
+            <span>
+              I agree to The Quest’s{" "}
+              <a href="/thequest/about" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-white hover:text-[#FF5A09]" onClick={(event) => event.stopPropagation()}>
+                Terms and Conditions
+              </a>
+              , including that any cash payouts are sent by ACH on the 1st of the month after the event.
+            </span>
+          </label>
+
           {mutationError && (
             <p className="text-sm text-red-300" role="alert">{mutationError}</p>
           )}
@@ -170,7 +189,7 @@ export function WeeklyConsentGate({ children }: { children: React.ReactNode }) {
             </Button>
             <Button
               className="bg-[#FF5A09] text-white hover:bg-[#e84d00]"
-              disabled={!checked || acceptMutation.isPending}
+              disabled={!checked || !termsChecked || acceptMutation.isPending}
               onClick={() => acceptMutation.mutate()}
               data-testid="button-accept-weekly-agreement"
             >

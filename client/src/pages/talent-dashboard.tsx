@@ -1306,7 +1306,7 @@ export default function TalentDashboard({ user, profile, demoMode = false }: Pro
                   <div>
                     <p className="text-sm font-semibold text-white">How your earnings work</p>
                     <p className="mt-1 text-sm text-white/55 leading-relaxed">
-                      When you place in a competition, The Quest records your prize in this section. Once your payout is approved, we send it to you manually — you'll see the status update below. <span className="text-white/40">No action is needed on your end unless we reach out.</span>
+                      When you place in a competition with payouts, The Quest records your prize in this section. Once your payout is approved, we send it to you manually — you'll see the status update below. <span className="text-white/40">No action is needed on your end unless we reach out.</span>
                     </p>
                   </div>
                 </div>
