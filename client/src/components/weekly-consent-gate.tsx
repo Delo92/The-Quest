@@ -52,6 +52,7 @@ export function WeeklyConsentGate({ children }: { children: React.ReactNode }) {
       if (!currentConsent) throw new Error("The current agreement is not available.");
       const response = await apiRequest("POST", "/api/weekly-consent", {
         accepted: true,
+        termsAccepted: termsChecked,
         version: currentConsent.version,
       });
       const result = await response.json().catch(() => ({}));

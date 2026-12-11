@@ -1786,6 +1786,9 @@ export async function registerRoutes(
       if (req.body?.accepted !== true) {
         return res.status(400).json({ message: "You must agree before continuing" });
       }
+      if (req.body?.termsAccepted !== true) {
+        return res.status(400).json({ message: "You must agree to the Terms and Conditions before continuing" });
+      }
       if (req.body?.version !== MARKETING_GUIDELINES_ACKNOWLEDGMENT_VERSION) {
         return res.status(409).json({ message: "The agreement changed. Please review the current version." });
       }

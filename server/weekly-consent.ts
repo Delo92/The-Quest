@@ -107,6 +107,8 @@ export async function recordWeeklyConsent(
       weekTimeZone: WEEKLY_CONSENT_TIME_ZONE,
       consentVersion: MARKETING_GUIDELINES_ACKNOWLEDGMENT_VERSION,
       policyText: MARKETING_GUIDELINES_ACKNOWLEDGMENT_TEXT,
+      termsAndConditionsAccepted: true,
+      termsAndConditionsText: "I agree to The Quest's Terms and Conditions, including that any cash payouts are sent by ACH on the 1st of the month after the event.",
       acceptedAt,
       createdAt: acceptedAt,
     });
