@@ -3,7 +3,7 @@ import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { google } from "googleapis";
 import { createHash, randomUUID } from "node:crypto";
 import { firestoreEmailActivity, firestoreLivery } from "./firestore-collections";
-import { getFirebaseAuth } from "./firebase-admin";
+import { getFirebaseAuth, getFirestore } from "./firebase-admin";
 import { getMicrosoftEmailSettings } from "./microsoft-email-oauth";
 import { buildAccountLoginUrl } from "../shared/account-login-links";
 import { normalizeVoteSupportCopy } from "../shared/vote-support-copy";
@@ -222,30 +222,73 @@ const brandStyles = `
   </style>
 `;
 
-function wrapInTemplate(bodyHtml: string, accentColor?: string): string {
-  const accent = accentColor || "#FF5A09";
+type EmailCompetitionBrand = { title: string; artwork?: string };
+
+function publicEmailArtwork(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.trim()) return;
+  try {
+    const url = new URL(value, "https://cbpublishing.live");
+    if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+  } catch {
+    // A missing or invalid image must not prevent a transactional email.
+  }
+}
+
+async function getEmailCompetitionBrand(title?: string): Promise<EmailCompetitionBrand | undefined> {
+  if (!title?.trim()) return;
+  try {
+    const matches = await getFirestore().collection("competitions").where("title", "==", title).select("coverImage").limit(2).get();
+    return { title, artwork: matches.size === 1 ? publicEmailArtwork(matches.docs[0].get("coverImage")) : undefined };
+  } catch {
+    return { title };
+  }
+}
+
+function wrapInTemplate(bodyHtml: string, competition?: EmailCompetitionBrand): string {
   return `<!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
   ${brandStyles}
+  <style>
+    .content h2 { color:#fff; font-size:28px; line-height:1.2; letter-spacing:-.5px; text-transform:none; }
+    .content p { color:#d4d4d8; font-size:16px; line-height:1.6; }
+    .content p[style*="color:#555"], .content p[style*="color:#777"] { color:#a1a1aa !important; }
+    .highlight-box .label, table.receipt td.label, .stat-box .lbl, .fallback-link { color:#a1a1aa; }
+    .btn { background:#ff7029; color:#161313 !important; border-radius:6px; letter-spacing:.4px; text-transform:none; }
+    .badge { color:#1c1009; background:#ffb685; border-radius:4px; }
+    .content img { max-width:100%; height:auto; }
+    @media only screen and (max-width:480px) { .email-gutter { padding:12px 8px !important; } .content { padding:24px 18px !important; } .content h2 { font-size:24px !important; } }
+  </style>
 </head>
-<body>
-  <div class="email-container">
-    <div class="header">
-      <h1>THE QUEST</h1>
-      <p class="tagline">CB Publishing</p>
-    </div>
-    <div class="accent-bar" style="background: linear-gradient(90deg, ${accent}, #F59E0B, ${accent});"></div>
-    <div class="content">
-      ${bodyHtml}
-    </div>
-    <div class="footer">
-      <p>${PLATFORM_LINE}</p>
-      <p>&copy; ${new Date().getFullYear()} CB Publishing. All rights reserved.</p>
-    </div>
-  </div>
+<body style="margin:0;padding:0;background:#101012;color:#fff;font-family:Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#101012"><tr>
+    <td align="center" class="email-gutter" style="padding:28px 12px;">
+      <!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#1c1c20" style="max-width:600px;border:1px solid #34343a;border-radius:12px;">
+        <tr><td style="padding:18px 24px;border-top:4px solid #ff7029;border-bottom:1px solid #34343a;">
+          <table role="presentation" cellspacing="0" cellpadding="0"><tr>
+            <td style="padding-right:12px;"><img src="https://cbpublishing.live/cb-publishing-logo.png" width="48" alt="CB Publishing" style="display:block;width:48px;height:auto;border:0;"></td>
+            <td style="font:700 19px Arial,sans-serif;color:#fff;">The Quest<br><span style="font:700 10px Arial,sans-serif;letter-spacing:1.6px;color:#ffb685;">CB PUBLISHING</span></td>
+          </tr></table>
+        </td></tr>
+        ${competition ? `<tr><td bgcolor="#26232a" style="border-bottom:1px solid #3b343c;">
+          ${competition.artwork ? `<img src="${escapeHtml(competition.artwork)}" alt="" width="598" style="display:block;width:100%;max-width:598px;height:auto;border:0;">` : ""}
+          <div style="padding:16px 24px;font:700 18px/1.35 Arial,sans-serif;color:#fff;">
+            <span style="display:block;margin-bottom:5px;font:700 10px Arial,sans-serif;letter-spacing:1.4px;color:#ffb685;">COMPETITION</span>${escapeHtml(competition.title)}
+          </div>
+        </td></tr>` : ""}
+        <tr><td class="content" style="padding:30px 28px;color:#f4f4f5;font:16px/1.6 Arial,sans-serif;">${bodyHtml}</td></tr>
+        <tr><td style="padding:18px 24px;border-top:1px solid #34343a;color:#a1a1aa;font:12px/1.6 Arial,sans-serif;">
+          ${PLATFORM_LINE}<br>&copy; ${new Date().getFullYear()} CB Publishing
+        </td></tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td>
+  </tr></table>
 </body>
 </html>`;
 }
@@ -411,7 +454,7 @@ export async function sendInviteEmail(opts: {
       </div>
       <p class="fallback-link">Or copy this link: <a href="${escapeHtml(actionUrl)}">${escapeHtml(actionUrl)}</a></p>
       ${opts.isReminder && opts.reminderStopUrl ? `<p class="fallback-link"><a href="${escapeHtml(opts.reminderStopUrl)}">Stop these reminders</a></p>` : ""}
-    `);
+    `, await getEmailCompetitionBrand(opts.competitionName));
 
     const senderAddress = await getEmailSenderAddress();
     const sendResult = await transporter.sendMail({
@@ -574,7 +617,7 @@ export async function sendNominationCongrats(opts: {
       <p class="fallback-link">View all competitions: <a href="${compUrl}">${compUrl}</a></p>
       <hr class="divider" />
       <p style="font-size:13px; color:#555;">Share this on social media and tell your fans to VOTE for you! Every vote counts toward your ranking.</p>
-    `);
+    `, await getEmailCompetitionBrand(opts.competitionName));
 
     const sendResult = await transporter.sendMail({
       from: `"${DISPLAY_NAME}" <${await getEmailSenderAddress()}>`,
@@ -717,7 +760,7 @@ export async function sendNominationReceipt(opts: {
       ${txLine}
       <p style="font-size:13px; color:#555;">Date: ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</p>
       <p>Share the competition link with friends and family and encourage them to vote for your nominee. Every vote matters!</p>
-    `);
+    `, await getEmailCompetitionBrand(opts.competitionName));
 
     await transporter.sendMail({
       from: `"${DISPLAY_NAME}" <${await getEmailSenderAddress()}>`,
@@ -805,7 +848,7 @@ export async function sendPurchaseReceipt(opts: {
       <p style="font-size:13px; color:#555;">Date: ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</p>
       <hr class="divider" />
       <p>${applyPlaceholders(footer, vars)}</p>
-    `);
+    `, await getEmailCompetitionBrand(opts.competitionName));
 
     await transporter.sendMail({
       from: `"${DISPLAY_NAME}" <${await getEmailSenderAddress()}>`,
@@ -866,7 +909,7 @@ export async function sendVoteThankYou(opts: {
       </div>
       <hr class="divider" />
       <p style="font-size:13px; color:#555;">Each competition sets its own daily free-vote allowance. Come back tomorrow when your free votes reset!</p>
-    `);
+    `, await getEmailCompetitionBrand(opts.competitionName));
 
     await transporter.sendMail({
       from: `"${DISPLAY_NAME}" <${await getEmailSenderAddress()}>`,
@@ -924,7 +967,7 @@ export async function sendApplicationApproved(opts: {
       <p class="fallback-link">View competition: <a href="${compUrl}">${compUrl}</a></p>
       <hr class="divider" />
       <p style="font-size:13px; color:#555;">The more votes you get, the higher you rank. Share early and often!</p>
-    `);
+    `, await getEmailCompetitionBrand(opts.competitionName));
 
     await transporter.sendMail({
       from: `"${DISPLAY_NAME}" <${await getEmailSenderAddress()}>`,
@@ -1032,7 +1075,7 @@ export async function sendVoterReminderEmail(opts: {
       <div class="btn-wrap"><a class="btn" href="${escape(opts.voteUrl)}">Vote Now</a></div>
       <p>${escape(support)}</p><p>Thanks for cheering me on,<br/><strong>${escape(opts.contestantName)}</strong></p>
       <hr class="divider" /><p style="font-size:13px;color:#aaa">${escape(footer)}
-      ${opts.unsubscribeUrl ? ` <a href="${escape(opts.unsubscribeUrl)}">Unsubscribe</a>` : ""}</p>`),
+      ${opts.unsubscribeUrl ? ` <a href="${escape(opts.unsubscribeUrl)}">Unsubscribe</a>` : ""}</p>`, await getEmailCompetitionBrand(opts.competitionName)),
     text: [greeting, intro, daily, `Vote Now: ${opts.voteUrl}`, support, `Thanks for cheering me on,\n${opts.contestantName}`, footer, opts.unsubscribeUrl ? `Unsubscribe: ${opts.unsubscribeUrl}` : ""].filter(Boolean).join("\n\n"),
   });
   return { sender, accepted: Array.isArray(result.accepted) && result.accepted.length > 0 };
@@ -1145,7 +1188,7 @@ export async function sendLaunchpadWelcomeEmail(opts: {
         <a href="${loginUrl}" class="btn">Log In &amp; Get Started</a>
       </div>
       <p class="fallback-link">Or copy this link: <a href="${loginUrl}">${loginUrl}</a></p>
-    `);
+    `, await getEmailCompetitionBrand(opts.competitionName));
 
     await transporter.sendMail({
       from: `"The Quest" <${await getEmailSenderAddress()}>`,
@@ -1202,7 +1245,7 @@ export async function sendHostSignupNotification(opts: {
         <p class="value">${safeCompetitionName}</p>
       </div>
       <div class="btn-wrap"><a href="${escapeHtml(hostUrl)}" class="btn">Open Host Dashboard</a></div>
-    `);
+    `, await getEmailCompetitionBrand(opts.competitionName));
     const result = await transporter.sendMail({
       from: `"${DISPLAY_NAME}" <${await getEmailSenderAddress()}>`,
       to: opts.to,

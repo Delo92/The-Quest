@@ -113,12 +113,13 @@ test("the outgoing account email is multipart with text and HTML alternatives", 
   assert.match(mime, /Content-Type: text\/plain/i);
   assert.match(mime, /Content-Type: text\/html/i);
   assert.ok(mime.indexOf("Content-Type: text/plain") < mime.indexOf("Content-Type: text/html"));
-  assert.match(message.html, /<h1>THE QUEST<\/h1>/);
-  assert.match(message.html, /class="tagline">CB Publishing/);
+  assert.match(message.html, /cb-publishing-logo\.png/);
+  assert.match(message.html, /The Quest<br>/);
+  assert.match(message.html, /alt="CB Publishing"/);
   assert.match(message.html, /class="credentials-box"/);
   assert.match(message.html, /class="btn"/);
   assert.match(message.html, /<style>/);
-  assert.match(message.html, /max-width: 600px/);
+  assert.match(message.html, /max-width:\s*600px/);
   assert.doesNotMatch(message.text, /<style>|class="header"/);
   transport.close();
 });
