@@ -189,6 +189,7 @@ import fs from "fs";
 import crypto from "crypto";
 import { getTemporaryAccountPassword, nomineeAccountLevel } from "./account-email-access";
 import { sendAccountAccessEmail } from "./email";
+import { recordVoterReminderVote, unsubscribeVoterReminder } from "./voter-reminder-job";
 import { resetAdminAccount } from "./admin-account-reset";
 import {
   requireTalentManagerByProfileId,
@@ -2809,7 +2810,30 @@ export async function registerRoutes(
       }
     }
 
+    if (source !== "in_person" && !comp.inPersonOnly) {
+      try {
+        await recordVoterReminderVote({ uid: req.firebaseUser!.uid, competitionId: compId, contestantId, stageId });
+      } catch {
+        console.error("[voter-reminders] Could not record reminder eligibility for a completed vote.");
+      }
+    }
     res.status(201).json(vote);
+  });
+
+  app.get("/api/voter-reminders/unsubscribe/:token", (req, res) => {
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+    if (!/^[a-f0-9-]{36}$/i.test(req.params.token)) return res.status(400).send("Invalid reminder link.");
+    return res.type("html").send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stop voting reminders</title><body><main><h1>Stop daily voting reminders?</h1><p>This won’t delete your account or change your votes.</p><form method="post"><button type="submit">Stop reminders</button></form></main></body></html>`);
+  });
+
+  app.post("/api/voter-reminders/unsubscribe/:token", async (req, res) => {
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+    try {
+      await unsubscribeVoterReminder(req.params.token);
+      return res.type("text").send("Daily voting reminders are turned off. Your account and votes have not changed.");
+    } catch {
+      return res.status(500).type("text").send("Could not stop reminders. Please try again.");
+    }
   });
 
   app.post("/api/competitions/:id/apply", firebaseAuth, async (req, res) => {

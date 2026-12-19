@@ -13,6 +13,7 @@ import {
   type FirestoreLiveryItem,
 } from "./firestore-collections";
 import { getFirestore, getFirestoreUser, createFirestoreUser, updateFirestoreUser, type FirestoreUser } from "./firebase-admin";
+import { recordVoterReminderVote } from "./voter-reminder-job";
 import {
   queueOCSocialProfileSyncForTalentProfile,
   queueOCSocialProfileSyncForUser,
@@ -312,7 +313,7 @@ export class FirestoreStorage implements IStorage {
   }
 
   async castBulkVotes(data: { contestantId: number; competitionId: number; stageId?: string | null; userId: string; purchaseId: number; voteCount: number; source?: "online" | "in_person"; refCode?: string | null }): Promise<void> {
-    await firestoreVotes.castBulkForPurchase({
+    const result = await firestoreVotes.castBulkForPurchase({
       contestantId: data.contestantId,
       competitionId: data.competitionId,
       stageId: data.stageId || null,
@@ -322,6 +323,13 @@ export class FirestoreStorage implements IStorage {
       source: data.source || "online",
       refCode: data.refCode || null,
     }, data.voteCount);
+    if (result.added > 0 && data.userId && data.source !== "in_person") {
+      try {
+        await recordVoterReminderVote({ uid: data.userId, competitionId: data.competitionId, contestantId: data.contestantId, stageId: data.stageId });
+      } catch {
+        console.error("[voter-reminders] Could not record reminder eligibility for a completed vote purchase.");
+      }
+    }
   }
 
   async getVoteCountForContestantInCompetition(contestantId: number, competitionId: number): Promise<number> {

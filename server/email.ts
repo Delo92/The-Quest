@@ -1050,6 +1050,7 @@ export async function sendVoterReminderEmail(opts: {
   competitionName: string;
   prize?: string;
   nonprofit?: string;
+  dailyVoteAllowance?: number;
   voteUrl: string;
   unsubscribeUrl?: string;
   preview?: boolean;
@@ -1060,7 +1061,8 @@ export async function sendVoterReminderEmail(opts: {
   const greeting = `Hey ${opts.voterFirstName?.trim() || "there"},`;
   const intro = `It’s ${opts.contestantName}! Thank you for voting for me in ${opts.competitionName}. I really appreciate your support.`;
   const daily = `It’s a new day, so you have another free vote.${opts.prize ? ` I’m competing for ${opts.prize}, and I’d love your help getting one step closer.` : " I’d love your help getting one step closer."}`;
-  const support = `No purchase is needed to vote for free. If you’d like to give extra support, you can purchase votes too.${opts.nonprofit ? ` A portion of the proceeds supports ${opts.nonprofit}.` : ""}`;
+  const allowance = opts.dailyVoteAllowance ?? 1;
+  const support = `You get ${allowance === 1 ? "one free vote" : `${allowance} free votes`} each day, and no purchase is needed. If you’d like to give extra support, you can purchase votes too.${opts.nonprofit ? ` If I receive a payout, part of my eligible earnings will support ${opts.nonprofit}.` : ""}`;
   const footer = opts.preview
     ? "This is a sample from The Quest. No voter was enrolled in reminders."
     : "The Quest sent this automated reminder because you voted for this contestant and agreed to receive reminders.";
