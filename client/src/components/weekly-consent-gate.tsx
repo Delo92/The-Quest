@@ -20,6 +20,9 @@ import {
 } from "@shared/weekly-consent";
 
 const weeklyConsentQueryKey = (uid: string) => ["weekly-consent", uid] as const;
+const agreementLinkClass = "underline underline-offset-2 text-white hover:text-[#FF5A09]";
+const ocName = "Original Concepts";
+const [ocOfferBefore, ocOfferAfter] = OC_SOCIAL_AUTOMATION_OFFER_TEXT.split(ocName);
 
 async function readWeeklyConsent(): Promise<WeeklyConsentStatus> {
   const response = await apiRequest("GET", "/api/weekly-consent");
@@ -136,18 +139,11 @@ export function WeeklyConsentGate({ children }: { children: React.ReactNode }) {
           </DialogHeader>
 
           <div className="rounded-md border border-[#FF5A09]/30 bg-[#FF5A09]/[0.06] p-4 text-sm leading-relaxed text-white/85">
-            <p>{MARKETING_GUIDELINES_ACKNOWLEDGMENT_TEXT}</p>
-            <a href="/thequest/marketing-guidelines" target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center font-semibold text-orange-200 underline underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400">
-              Read the Marketing Guidelines agreement
-            </a>
+            {MARKETING_GUIDELINES_ACKNOWLEDGMENT_TEXT}
           </div>
 
           <div className="rounded-md border border-white/10 bg-white/[0.02] p-3 text-sm leading-relaxed text-white/70">
-            <p>{OC_SOCIAL_AUTOMATION_OFFER_TEXT}</p>
-            <a href={buildOCReferralUrl({ role: user.level === 3 ? "host" : "artist" })} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center font-semibold text-orange-200 underline underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400">
-              Explore the OC intake for Quest users
-            </a>
-            <p className="text-xs text-white/60">Opens Original Concepts in a new tab without passing your profile details.</p>
+            <p>{ocOfferBefore}<a href={buildOCReferralUrl({ role: user.level === 3 ? "host" : "artist" })} target="_blank" rel="noopener noreferrer" className={agreementLinkClass}>{ocName}</a>{ocOfferAfter}</p>
           </div>
 
           <label className="flex cursor-pointer items-start gap-3 rounded-md border border-white/15 bg-white/[0.03] p-4 text-sm leading-relaxed text-white/80">
@@ -159,7 +155,12 @@ export function WeeklyConsentGate({ children }: { children: React.ReactNode }) {
               className="mt-0.5 shrink-0 border-white/40 data-[state=checked]:border-[#FF5A09] data-[state=checked]:bg-[#FF5A09]"
               data-testid="checkbox-weekly-marketing-guidelines"
             />
-            <span>I have read and agree to this week’s marketing-guidelines agreement.</span>
+            <span>
+              I have read and agree to this week’s{" "}
+              <a href="/thequest/marketing-guidelines" target="_blank" rel="noopener noreferrer" className={agreementLinkClass} onClick={(event) => event.stopPropagation()}>
+                marketing-guidelines agreement.
+              </a>
+            </span>
           </label>
 
           <label className="flex cursor-pointer items-start gap-3 rounded-md border border-white/15 bg-white/[0.03] p-4 text-sm leading-relaxed text-white/80">
@@ -173,7 +174,7 @@ export function WeeklyConsentGate({ children }: { children: React.ReactNode }) {
             />
             <span>
               I agree to The Quest’s{" "}
-              <a href="/thequest/about" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 text-white hover:text-[#FF5A09]" onClick={(event) => event.stopPropagation()}>
+              <a href="/thequest/about" target="_blank" rel="noopener noreferrer" className={agreementLinkClass} onClick={(event) => event.stopPropagation()}>
                 Terms and Conditions
               </a>
               , including that any cash payouts are sent by ACH on the 1st of the month after the event.
