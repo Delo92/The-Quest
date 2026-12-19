@@ -33,6 +33,7 @@
 - [Quest promo-code sources](promo-code-sources.md) — check app-managed sources first; Stripe's code list does not establish Quest promo/referral availability
 - [Firebase Storage access](firebase-storage-access.md) — restore project storage access before changing UI media rendering; disabled billing makes stored media URLs fail
 - [Stage voting isolation](stage-voting-isolation.md) — stage vote records and legacy cumulative totals use separate count keys and query paths
+- [Voting points and raw votes](voting-points.md) — the confirmed rule is 60 points per daily free vote and 1 per paid vote; raw counts are not standings
 - [Competition share links](competition-share-links.md) — guest join CTAs go to the selected competition’s nomination form and preserve referral attribution
 - [Competition media sharing](competition-media-sharing.md) — each public competition uses its own artwork for its favicon/share image and its saved video for share metadata
 - [Chronic Cuties divisions](competition-divisions.md) — All/Cuties/Hunks are view filters over one shared vote pool and overall ranking

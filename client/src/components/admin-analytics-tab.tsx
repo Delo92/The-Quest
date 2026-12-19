@@ -14,7 +14,7 @@ import {
 import {
   BarChart3, Trophy, Users, Vote, TrendingUp, Copy, Check, Share2,
   Trash2, Search, Globe, MapPin, DollarSign, RefreshCw, Link2,
-  ChevronLeft, ChevronRight, Eye, Plus, UserPlus, Mail, Pencil,
+  ChevronDown, ChevronLeft, ChevronRight, Eye, Plus, UserPlus, Mail, Pencil,
   CreditCard, CheckCircle2, Clock3, AlertTriangle, LockKeyhole, Filter
 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
@@ -150,6 +150,11 @@ interface VoteDetail {
   }[];
 }
 
+type CompetitionVoteDetail = VoteDetail & {
+  freeVoteMultiplier: number;
+  standings: { contestantId: number; name: string; free: number; paid: number; points: number }[];
+};
+
 const PIE_COLORS = ["#3b82f6", "#22c55e", "#f97316", "#a855f7", "#ef4444", "#eab308"];
 const PAGE_SIZE = 10;
 const PAYMENT_ROUTES = [
@@ -261,7 +266,7 @@ export default function AdminAnalyticsTab() {
     enabled: !!selectedContestant,
   });
 
-  const { data: competitionVoteDetail, isLoading: competitionDetailLoading } = useQuery<VoteDetail>({
+  const { data: competitionVoteDetail, isLoading: competitionDetailLoading, isError: competitionDetailError, refetch: refreshCompetitionDetail } = useQuery<CompetitionVoteDetail>({
     queryKey: ["/api/analytics/competition", selectedCompetition?.id, "votes"],
     queryFn: async () => {
       const token = await getAuthToken();
@@ -272,6 +277,8 @@ export default function AdminAnalyticsTab() {
       return res.json();
     },
     enabled: !!selectedCompetition,
+    refetchOnMount: "always",
+    refetchInterval: 30_000,
   });
 
   const deleteMutation = useMutation({
@@ -1079,110 +1086,101 @@ export default function AdminAnalyticsTab() {
 
       {/* ── Competition Vote Detail Modal ──────────────── */}
       <Dialog open={!!selectedCompetition} onOpenChange={(open) => { if (!open) setSelectedCompetition(null); }}>
-        <DialogContent className="bg-zinc-900 border-white/10 text-white max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100%-1.5rem)] max-w-3xl max-h-[90dvh] overflow-y-auto rounded-lg border-white/10 bg-zinc-900 p-4 text-white sm:p-6">
           <DialogHeader>
-            <DialogTitle className="text-orange-400 uppercase tracking-wider text-sm">
-              Vote Details: {selectedCompetition?.title}
+            <DialogTitle className="break-words pr-8 text-left text-lg text-orange-300">
+              {selectedCompetition?.title}
             </DialogTitle>
           </DialogHeader>
           {competitionDetailLoading ? (
-            <div className="text-center py-10 text-white/40">Loading vote details...</div>
+            <p role="status" className="py-8 text-center text-zinc-300">Loading standings…</p>
           ) : competitionVoteDetail ? (
-            <div className="space-y-5">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-orange-400">{competitionVoteDetail.total}</div>
-                <div className="text-xs text-white/50 mt-1">Total Votes</div>
-              </div>
-
-              {competitionVoteDetail.total > 0 && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <h4 className="text-xs text-white/50 uppercase tracking-wider mb-2 text-center">Source</h4>
-                    <ResponsiveContainer width="100%" height={160}>
-                      <PieChart>
-                        <Pie data={buildPieData(competitionVoteDetail)} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={60} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                          {buildPieData(competitionVoteDetail).map((_, idx) => (
-                            <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip contentStyle={{ background: "#1a1a1a", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8 }} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div>
-                    <h4 className="text-xs text-white/50 uppercase tracking-wider mb-2 text-center">Type</h4>
-                    <ResponsiveContainer width="100%" height={160}>
-                      <PieChart>
-                        <Pie data={buildSourcePieData(competitionVoteDetail)} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={60} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                          {buildSourcePieData(competitionVoteDetail).map((_, idx) => (
-                            <Cell key={idx} fill={PIE_COLORS[(idx + 2) % PIE_COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip contentStyle={{ background: "#1a1a1a", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8 }} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-md bg-white/5 p-3">
-                  <div className="text-lg font-bold text-blue-400">{competitionVoteDetail.online}</div>
-                  <div className="text-[10px] text-white/40">Online</div>
-                </div>
-                <div className="rounded-md bg-white/5 p-3">
-                  <div className="text-lg font-bold text-green-400">{competitionVoteDetail.inPerson}</div>
-                  <div className="text-[10px] text-white/40">In-Person</div>
-                </div>
-                <div className="rounded-md bg-white/5 p-3">
-                  <div className="text-lg font-bold text-purple-400">{competitionVoteDetail.purchased}</div>
-                  <div className="text-[10px] text-white/40">Votes supported by donations</div>
-                </div>
-              </div>
-
-              {competitionVoteDetail.stageBreakdown && competitionVoteDetail.stageBreakdown.length > 0 && (
-                <div>
-                  <h4 className="mb-3 text-xs uppercase tracking-wider text-white/50">Stage / Day Breakdown</h4>
-                  <div className="space-y-2">
-                    {competitionVoteDetail.stageBreakdown.map((stage) => (
-                      <div key={stage.stageId} className="flex items-center justify-between gap-3 rounded-md bg-white/5 px-3 py-2 text-xs">
-                        <span className="min-w-0 truncate text-white/75">{stage.stageName}</span>
-                        <span className="shrink-0 text-right">
-                          <strong className="text-orange-300">{stage.total}</strong>
-                          <span className="ml-2 text-white/35">{stage.free} free · {stage.purchased} paid</span>
-                        </span>
+            <div key={selectedCompetition?.id} className="min-w-0 space-y-6">
+              <section aria-label="Contestant standings" className="space-y-3">
+                <h3 className="font-semibold">Current standings</h3>
+                <p className="text-sm text-zinc-300">Ranked by points. Each daily free vote is worth {competitionVoteDetail.freeVoteMultiplier} points. Each paid vote is worth 1 point.</p>
+                {competitionDetailError && <p role="status" className="text-sm text-orange-200">Couldn’t refresh. Showing the last loaded standings.</p>}
+                {competitionVoteDetail.standings.length === 0 && <p className="text-sm text-zinc-300">No approved contestants yet.</p>}
+                {competitionVoteDetail.standings.map((entry, index, entries) => {
+                  const rank = entries.findIndex((item) => item.points === entry.points) + 1;
+                  const purchases = competitionVoteDetail.contributors.filter((item) => item.contestantId === entry.contestantId);
+                  return (
+                    <details key={entry.contestantId} className="group rounded-lg border border-white/10 bg-white/5">
+                      <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 [&::-webkit-details-marker]:hidden sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+                        <span className="text-sm tabular-nums text-zinc-300">#{rank || index + 1}</span>
+                        <span className="break-words font-medium">{entry.name}</span>
+                        <ChevronDown aria-hidden="true" className="col-start-3 row-start-1 size-5 text-zinc-300 group-open:rotate-180 sm:col-start-4" />
+                        <span className="col-start-2 row-start-2 text-sm font-semibold tabular-nums text-orange-300 sm:col-start-3 sm:row-start-1">{entry.points.toLocaleString()} points</span>
+                      </summary>
+                      <div className="space-y-4 border-t border-white/10 p-3">
+                        <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-3">
+                          <div><dt className="text-zinc-300">Daily free votes</dt><dd className="font-semibold">{entry.free.toLocaleString()}</dd></div>
+                          <div><dt className="text-zinc-300">Paid votes</dt><dd className="font-semibold">{entry.paid.toLocaleString()}</dd></div>
+                          <div><dt className="text-zinc-300">Raw votes</dt><dd className="font-semibold">{(entry.free + entry.paid).toLocaleString()}</dd></div>
+                        </dl>
+                        <h4 className="text-sm font-semibold">Paid vote purchases for {entry.name}</h4>
+                        {purchases.length === 0 ? <p className="text-sm text-zinc-300">No purchase records for this contestant.</p> : (
+                          <ul className="divide-y divide-white/10">
+                            {purchases.map((purchase, i) => (
+                              <li key={i} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 text-sm">
+                                <div className="min-w-0 break-words">
+                                  <p>{purchase.name || purchase.userId || "Anonymous"}</p>
+                                  {purchase.email && <p className="break-all text-zinc-300">{purchase.email}</p>}
+                                  {purchase.date && <p className="text-zinc-300">{new Date(purchase.date).toLocaleDateString()}</p>}
+                                </div>
+                                <p className="tabular-nums text-orange-200">{purchase.voteCount.toLocaleString()} votes · ${purchase.amount.toFixed(2)}</p>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {competitionVoteDetail.contributors.length > 0 && (
-                <div>
-                  <h4 className="text-xs text-white/50 uppercase tracking-wider mb-3">Vote Donors</h4>
-                  <div className="space-y-2 max-h-[200px] overflow-y-auto">
-                    {competitionVoteDetail.contributors.map((c, i) => (
-                      <div key={i} className="flex items-center justify-between gap-2 rounded-md bg-white/5 p-3 text-xs">
-                        <div className="flex-1 min-w-0">
-                          <div className="text-white font-medium truncate">{c.name || c.userId || "Anonymous"}</div>
-                          {c.email && <div className="text-white/40 truncate">{c.email}</div>}
-                          {c.date && <div className="text-white/30">{new Date(c.date).toLocaleDateString()}</div>}
-                        </div>
-                        <div className="text-right shrink-0">
-                          <div className="text-orange-400 font-bold">{c.voteCount} votes</div>
-                          <div className="text-emerald-400">${c.amount.toFixed(2)}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {competitionVoteDetail.contributors.length === 0 && competitionVoteDetail.total > 0 && (
-                <div className="text-center text-white/30 text-xs py-3">All votes are free (no vote donations yet)</div>
-              )}
+                    </details>
+                  );
+                })}
+              </section>
+              <section aria-label="Recorded vote activity" className="space-y-3 border-t border-white/10 pt-4">
+                <h3 className="font-semibold">Recorded vote activity</h3>
+                <p className="text-sm text-zinc-300">These counts come from individual vote records and may differ from standings totals after an adjustment. Referral votes can be free or paid.</p>
+                <dl className="grid grid-cols-2 gap-4 text-sm tabular-nums sm:grid-cols-3">
+                  {([
+                    ["Individual vote records", competitionVoteDetail.total], ["Online", competitionVoteDetail.online],
+                    ["In person", competitionVoteDetail.inPerson], ["Daily free", competitionVoteDetail.free],
+                    ["Paid", competitionVoteDetail.purchased], ["Via referral", competitionVoteDetail.referral],
+                  ] as const).map(([label, count]) => (
+                    <div key={label}><dt className="text-zinc-300">{label}</dt><dd className="font-semibold">{count.toLocaleString()}</dd></div>
+                  ))}
+                </dl>
+                {!!competitionVoteDetail.stageBreakdown?.length && (
+                  <details className="rounded-lg border border-white/10 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium">Stage / day breakdown</summary>
+                    <ul className="mt-2 divide-y divide-white/10 text-sm">
+                      {competitionVoteDetail.stageBreakdown.map((stage) => (
+                        <li key={stage.stageId} className="flex flex-wrap justify-between gap-x-3 py-2">
+                          <span>{stage.stageName}</span><span className="text-zinc-300">{stage.total.toLocaleString()} total · {stage.free.toLocaleString()} free · {stage.purchased.toLocaleString()} paid</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                {(() => {
+                  const listed = new Set(competitionVoteDetail.standings.map((entry) => entry.contestantId));
+                  const other = competitionVoteDetail.contributors.filter((item) => item.contestantId == null || !listed.has(item.contestantId));
+                  return other.length > 0 && (
+                    <details className="rounded-lg border border-white/10 px-3 py-2 text-sm">
+                      <summary className="cursor-pointer">Purchases for contestants outside the standings ({other.length})</summary>
+                      <ul className="mt-2 divide-y divide-white/10">
+                        {other.map((item, i) => <li key={i} className="break-words py-2">{item.name || item.email || item.userId || "Anonymous"} · {item.contestantId == null ? "No contestant ID" : `Contestant #${item.contestantId}`} · {item.voteCount.toLocaleString()} votes · ${item.amount.toFixed(2)}</li>)}
+                      </ul>
+                    </details>
+                  );
+                })()}
+              </section>
             </div>
           ) : (
-            <div className="text-center py-10 text-white/40">Failed to load details</div>
+            <div role="alert" className="space-y-3 py-6 text-center text-zinc-300">
+              <p>Couldn’t load competition vote details.</p>
+              <Button variant="outline" onClick={() => void refreshCompetitionDetail()}>Try again</Button>
+            </div>
           )}
         </DialogContent>
       </Dialog>

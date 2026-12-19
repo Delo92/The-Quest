@@ -10552,6 +10552,29 @@ export async function registerRoutes(
       const byContestant: Record<number, number> = {};
       votes.forEach(v => { byContestant[v.contestantId] = (byContestant[v.contestantId] || 0) + 1; });
       const comp = await storage.getCompetition(competitionId);
+      if (!comp) return res.status(404).json({ message: "Competition not found" });
+      const [contestants, platform, voteSplit] = await Promise.all([
+        storage.getContestantsByCompetition(competitionId),
+        getFirestore().collection("platformSettings").doc("global").get(),
+        stageId ? Promise.resolve(undefined) : firestoreVotes.getVoteSplitByCompetition(competitionId),
+      ]);
+      const freeVoteMultiplier = Math.max(1, Number(platform.get("freeVoteMultiplier")) || 60);
+      const stageSplit = new Map<number, { free: number; paid: number }>();
+      if (stageId) for (const vote of votes) {
+        const split = stageSplit.get(vote.contestantId) ?? { free: 0, paid: 0 };
+        if (vote.purchaseId) split.paid++; else split.free++;
+        stageSplit.set(vote.contestantId, split);
+      }
+      const standings = contestants.map((contestant) => {
+        const { free, paid } = (voteSplit ?? stageSplit).get(contestant.id) ?? { free: 0, paid: 0 };
+        return {
+          contestantId: contestant.id,
+          name: contestant.talentProfile.displayName,
+          free,
+          paid,
+          points: stageId ? free * freeVoteMultiplier + paid : contestant.voteCount,
+        };
+      }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name) || a.contestantId - b.contestantId);
       const stageBreakdown = !stageId && comp?.stages
         ? await Promise.all(comp.stages.map(async (stage) => {
           const stageVotes = await firestoreVotes.getVotesByCompetition(competitionId, stage.id);
@@ -10575,6 +10598,8 @@ export async function registerRoutes(
         contributors,
         stageId: stageId || null,
         stageBreakdown,
+        standings,
+        freeVoteMultiplier,
       });
     } catch (err: any) {
       console.error("Competition vote detail error:", err);
