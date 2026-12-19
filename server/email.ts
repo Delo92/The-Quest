@@ -1000,6 +1000,44 @@ export async function exchangeGmailCode(code: string, redirectUri: string): Prom
   return tokens.refresh_token;
 }
 
+export async function sendVoterReminderEmail(opts: {
+  to: string;
+  voterFirstName?: string;
+  contestantName: string;
+  competitionName: string;
+  prize?: string;
+  nonprofit?: string;
+  voteUrl: string;
+  unsubscribeUrl?: string;
+  preview?: boolean;
+}): Promise<{ sender: string; accepted: boolean }> {
+  if (!opts.preview && !opts.unsubscribeUrl) throw new Error("An unsubscribe link is required");
+  const escape = (value: string) => value.replace(/[&<>"']/g, (char) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
+  const greeting = `Hey ${opts.voterFirstName?.trim() || "there"},`;
+  const intro = `It’s ${opts.contestantName}! Thank you for voting for me in ${opts.competitionName}. I really appreciate your support.`;
+  const daily = `It’s a new day, so you have another free vote.${opts.prize ? ` I’m competing for ${opts.prize}, and I’d love your help getting one step closer.` : " I’d love your help getting one step closer."}`;
+  const support = `No purchase is needed to vote for free. If you’d like to give extra support, you can purchase votes too.${opts.nonprofit ? ` A portion of the proceeds supports ${opts.nonprofit}.` : ""}`;
+  const footer = opts.preview
+    ? "This is a sample from The Quest. No voter was enrolled in reminders."
+    : "The Quest sent this automated reminder because you voted for this contestant and agreed to receive reminders.";
+  const sender = await getEmailSenderAddress();
+  const transporter = await getTransporter();
+  const result = await transporter.sendMail({
+    from: { name: `${opts.contestantName} via The Quest`, address: sender },
+    to: opts.to,
+    subject: `${opts.preview ? "[Sample] " : ""}Thanks for voting for me! Your free vote is back today`,
+    html: wrapInTemplate(`
+      <p>${escape(greeting)}</p><p>${escape(intro)}</p><p>${escape(daily)}</p>
+      <div class="btn-wrap"><a class="btn" href="${escape(opts.voteUrl)}">Vote Now</a></div>
+      <p>${escape(support)}</p><p>Thanks for cheering me on,<br/><strong>${escape(opts.contestantName)}</strong></p>
+      <hr class="divider" /><p style="font-size:13px;color:#aaa">${escape(footer)}
+      ${opts.unsubscribeUrl ? ` <a href="${escape(opts.unsubscribeUrl)}">Unsubscribe</a>` : ""}</p>`),
+    text: [greeting, intro, daily, `Vote Now: ${opts.voteUrl}`, support, `Thanks for cheering me on,\n${opts.contestantName}`, footer, opts.unsubscribeUrl ? `Unsubscribe: ${opts.unsubscribeUrl}` : ""].filter(Boolean).join("\n\n"),
+  });
+  return { sender, accepted: Array.isArray(result.accepted) && result.accepted.length > 0 };
+}
+
 export async function sendTestEmail(to: string): Promise<boolean> {
   try {
     const transporter = await getTransporter();
