@@ -8,6 +8,7 @@ import { startOCPurchaseFeedWorker } from "./services/ocPurchaseFeed";
 import { warmVimeoPlayUrlCache } from "./vimeo";
 import { startArtistProfileReminderJob } from "./invitation-reminder-job";
 import { startVoterReminderJob } from "./voter-reminder-job";
+import { startCompetitionCloseoutJob } from "./competition-closeout-job";
 import { startHostCompetitionStatsJob } from "./host-notifications";
 import { startStalledPaymentSweep } from "./services/paymentTelemetry";
 import { startMicrosoftEmailForwardingJob } from "./microsoft-email-forwarding";
@@ -147,6 +148,7 @@ app.use((req, res, next) => {
       log(`serving on port ${port}`);
       startArtistProfileReminderJob();
       startVoterReminderJob();
+      startCompetitionCloseoutJob();
       startHostCompetitionStatsJob();
       startStalledPaymentSweep();
       startMicrosoftEmailForwardingJob();

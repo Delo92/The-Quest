@@ -1043,6 +1043,47 @@ export async function exchangeGmailCode(code: string, redirectUri: string): Prom
   return tokens.refresh_token;
 }
 
+export async function sendCompetitionCloseoutEmail(opts: {
+  to: string;
+  name: string;
+  competitionName: string;
+  role: "contestant" | "host";
+}): Promise<boolean> {
+  const host = opts.role === "host";
+  const dashboard = "https://cbpublishing.live/thequest/dashboard";
+  const greeting = `Hi ${opts.name.trim() || (host ? "there" : "contestant")},`;
+  const opening = `${opts.competitionName} has officially ended. Thank you for ${host ? "hosting the competition" : "being part of it"}.`;
+  const rules = "As we review competition results and any related payouts and/or prize winnings, we remind contestants of the Terms and Conditions that apply to all competitions hosted by The Quest. These are the same rules presented at account creation, at Contestant and Host account login, and in the Contestant and Host dashboards. " +
+    (host ? "If a contestant’s account setup was incomplete while the competition was running, they also received daily email reminders about the steps they still needed to complete." : "If your account setup was incomplete while the competition was running, you also received daily email reminders about the steps you still needed to complete.");
+  const checks = [
+    ["Competition promo video", "The contestant’s profile included a video in which they personally introduced the competition and asked their fans, followers, family, and friends to support their entry."],
+    ["Profile image", "The profile included at least one image."],
+    ["Social media or brand link", "The profile included at least one active social media or brand link."],
+    ["Weekly promotion", "The contestant shared their competition entry at least four times per week in total across their linked social media channels and can verify those shares with dated links, screenshots, or other records if requested."],
+    ["Tax documents", "The contestant completed and submitted the required tax forms through their contestant dashboard."],
+  ];
+  const consequence = "Under The Quest’s competition terms, if any required item was incomplete or cannot be verified, some or all competition-related prizes, winnings, or earnings may be forfeited. This email is a reminder of the terms, not a determination about any individual entry. It does not reopen or extend the competition deadline.";
+  const followup = "If you believe something was completed but missed, reply to this email so we can review it. Please don’t send tax documents by email.";
+  const action = host ? "Open Host Dashboard" : "Open Contestant Dashboard";
+  const sender = await getEmailSenderAddress();
+  const result = await (await getTransporter()).sendMail({
+    from: { name: DISPLAY_NAME, address: sender },
+    replyTo: sender,
+    to: opts.to,
+    subject: `${opts.competitionName} has ended — a reminder of The Quest’s competition terms`,
+    html: wrapInTemplate(`
+      <h2>Competition closeout</h2>
+      <p>${escapeHtml(greeting)}</p><p>${escapeHtml(opening)}</p><p>${escapeHtml(rules)}</p>
+      <p>The closeout review checks whether the following requirements were met by the close of the competition:</p>
+      <ul style="padding-left:22px;">${checks.map(([label, text]) => `<li style="margin-bottom:10px;"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(text)}</li>`).join("")}</ul>
+      <div class="highlight-box"><p>${escapeHtml(consequence)}</p></div>
+      <p>${escapeHtml(followup)}</p><div class="btn-wrap"><a class="btn" href="${dashboard}">${action}</a></div>
+      <p>Thank you,<br>The Quest | CB Publishing</p>`, await getEmailCompetitionBrand(opts.competitionName)),
+    text: [greeting, opening, rules, "The closeout review checks whether the following requirements were met by the close of the competition:", ...checks.map(([label, text]) => `${label}: ${text}`), consequence, followup, `${action}: ${dashboard}`, "Thank you,\nThe Quest | CB Publishing"].join("\n\n"),
+  });
+  return Array.isArray(result.accepted) && result.accepted.length > 0;
+}
+
 export async function sendVoterReminderEmail(opts: {
   to: string;
   voterFirstName?: string;
