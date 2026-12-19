@@ -1048,6 +1048,7 @@ export async function sendCompetitionCloseoutEmail(opts: {
   name: string;
   competitionName: string;
   role: "contestant" | "host";
+  preview?: boolean;
 }): Promise<boolean> {
   const host = opts.role === "host";
   const dashboard = "https://cbpublishing.live/thequest/dashboard";
@@ -1070,7 +1071,7 @@ export async function sendCompetitionCloseoutEmail(opts: {
     from: { name: DISPLAY_NAME, address: sender },
     replyTo: sender,
     to: opts.to,
-    subject: `${opts.competitionName} has ended — a reminder of The Quest’s competition terms`,
+    subject: `${opts.preview ? "[Sample] " : ""}${opts.competitionName} has ended — a reminder of The Quest’s competition terms`,
     html: wrapInTemplate(`
       <h2>Competition closeout</h2>
       <p>${escapeHtml(greeting)}</p><p>${escapeHtml(opening)}</p><p>${escapeHtml(rules)}</p>
