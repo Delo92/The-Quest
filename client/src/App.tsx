@@ -38,6 +38,7 @@ const AdminFormsPage = lazy(() => import("@/pages/admin-forms"));
 const PublicFormPage = lazy(() => import("@/pages/public-form"));
 const DeleteAccountPage = lazy(() => import("@/pages/delete-account"));
 const PrivacyPage = lazy(() => import("@/pages/privacy"));
+const MarketingGuidelinesPage = lazy(() => import("@/pages/marketing-guidelines"));
 
 function RootEntryPage() {
   const search = useSearch();
@@ -63,6 +64,7 @@ function QuestRouter() {
       <Route path="/join">{() => <Redirect to={`/nominate${window.location.search}`} />}</Route>
       <Route path="/host" component={HostPage} />
       <Route path="/about" component={AboutPage} />
+      <Route path="/marketing-guidelines" component={MarketingGuidelinesPage} />
       <Route path="/NonProfits" component={NonprofitsPage} />
       <Route path="/faq" component={FAQPage} />
       <Route path="/host/:hostSlug" component={HostProfilePublic} />
@@ -81,6 +83,8 @@ function QuestRouter() {
 }
 
 function QuestApplication() {
+  const [location] = useLocation();
+  if (["/marketing-guidelines", "/about"].includes(location.replace(/\/$/, ""))) return <QuestRouter />;
   return (
     <WeeklyConsentGate>
       <QuestRouter />

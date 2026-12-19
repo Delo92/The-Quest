@@ -5,6 +5,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { buildOCReferralUrl } from "@/lib/oc-referral";
 import {
   Dialog,
   DialogContent,
@@ -135,12 +136,19 @@ export function WeeklyConsentGate({ children }: { children: React.ReactNode }) {
           </DialogHeader>
 
           <div className="rounded-md border border-[#FF5A09]/30 bg-[#FF5A09]/[0.06] p-4 text-sm leading-relaxed text-white/85">
-            {MARKETING_GUIDELINES_ACKNOWLEDGMENT_TEXT}
+            <p>{MARKETING_GUIDELINES_ACKNOWLEDGMENT_TEXT}</p>
+            <a href="/thequest/marketing-guidelines" target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center font-semibold text-orange-200 underline underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400">
+              Read the Marketing Guidelines agreement
+            </a>
           </div>
 
-          <p className="rounded-md border border-white/10 bg-white/[0.02] p-3 text-xs leading-relaxed text-white/50">
-            {OC_SOCIAL_AUTOMATION_OFFER_TEXT}
-          </p>
+          <div className="rounded-md border border-white/10 bg-white/[0.02] p-3 text-sm leading-relaxed text-white/70">
+            <p>{OC_SOCIAL_AUTOMATION_OFFER_TEXT}</p>
+            <a href={buildOCReferralUrl({ role: user.level === 3 ? "host" : "artist" })} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center font-semibold text-orange-200 underline underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400">
+              Explore the OC intake for Quest users
+            </a>
+            <p className="text-xs text-white/60">Opens Original Concepts in a new tab without passing your profile details.</p>
+          </div>
 
           <label className="flex cursor-pointer items-start gap-3 rounded-md border border-white/15 bg-white/[0.03] p-4 text-sm leading-relaxed text-white/80">
             <Checkbox
