@@ -1104,6 +1104,7 @@ export default function AdminAnalyticsTab() {
                 {competitionVoteDetail.standings.map((entry, index, entries) => {
                   const rank = entries.findIndex((item) => item.points === entry.points) + 1;
                   const purchases = competitionVoteDetail.contributors.filter((item) => item.contestantId === entry.contestantId);
+                  const purchaseTotalCents = purchases.reduce((total, item) => total + Math.round(item.amount * 100), 0);
                   return (
                     <details key={entry.contestantId} className="group rounded-lg border border-white/10 bg-white/5">
                       <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 [&::-webkit-details-marker]:hidden sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
@@ -1113,10 +1114,11 @@ export default function AdminAnalyticsTab() {
                         <span className="col-start-2 row-start-2 text-sm font-semibold tabular-nums text-orange-300 sm:col-start-3 sm:row-start-1">{entry.points.toLocaleString()} points</span>
                       </summary>
                       <div className="space-y-4 border-t border-white/10 p-3">
-                        <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-3">
+                        <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4">
                           <div><dt className="text-zinc-300">Daily free votes</dt><dd className="font-semibold">{entry.free.toLocaleString()}</dd></div>
                           <div><dt className="text-zinc-300">Paid votes</dt><dd className="font-semibold">{entry.paid.toLocaleString()}</dd></div>
                           <div><dt className="text-zinc-300">Raw votes</dt><dd className="font-semibold">{(entry.free + entry.paid).toLocaleString()}</dd></div>
+                          <div><dt className="text-zinc-300">Purchase total</dt><dd className="font-semibold">{(purchaseTotalCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}</dd></div>
                         </dl>
                         <h4 className="text-sm font-semibold">Paid vote purchases for {entry.name}</h4>
                         {purchases.length === 0 ? <p className="text-sm text-zinc-300">No purchase records for this contestant.</p> : (
