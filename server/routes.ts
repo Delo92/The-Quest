@@ -9799,23 +9799,34 @@ export async function registerRoutes(
       const comp = findCompetitionByRouteSlug(competitions, categorySlug, compSlug);
       if (!comp) return res.status(404).json({ message: "Competition not found" });
 
-      const [contestantsData, breakdown] = await Promise.all([
+      const [contestantsData, breakdown, voteSplit, platformSettings] = await Promise.all([
         storage.getContestantsByCompetition(comp.id),
         storage.getVoteBreakdownByCompetition(comp.id),
+        firestoreVotes.getVoteSplitByCompetition(comp.id),
+        getFirestore().collection("platformSettings").doc("global").get(),
       ]);
-      const totalPoints = contestantsData.reduce((sum, contestant) => sum + contestant.voteCount, 0);
+      const freeVoteMultiplier = Math.max(1, Number(platformSettings.get("freeVoteMultiplier")) || 60);
+      const rankedEntries = contestantsData.map((contestant) => {
+        const { free, paid } = voteSplit.get(contestant.id) ?? { free: 0, paid: 0 };
+        return { contestant, free, paid, points: free * freeVoteMultiplier + paid };
+      });
+      const totalPoints = rankedEntries.reduce((sum, entry) => sum + entry.points, 0);
+      const freeVotes = rankedEntries.reduce((sum, entry) => sum + entry.free, 0);
+      const paidVotes = rankedEntries.reduce((sum, entry) => sum + entry.paid, 0);
 
       const contestants = await Promise.all(
-        contestantsData.map(async (contestant) => {
+        rankedEntries.map(async ({ contestant, free, paid, points }) => {
           const sourceBreakdown = await storage.getContestantVoteBreakdown(contestant.id, comp.id);
           return {
             contestantId: contestant.id,
             displayName: contestant.talentProfile.displayName,
             stageName: contestant.talentProfile.stageName || null,
             contestantDivision: getContestantDivisionLabel(comp, contestant.contestantDivision),
-            voteCount: contestant.rawVoteCount,
-            tournamentPoints: contestant.voteCount,
-            votePercentage: totalPoints > 0 ? Math.round((contestant.voteCount / totalPoints) * 10000) / 100 : 0,
+            voteCount: free + paid,
+            freeVotes: free,
+            paidVotes: paid,
+            tournamentPoints: points,
+            votePercentage: totalPoints > 0 ? Math.round((points / totalPoints) * 10000) / 100 : 0,
             online: sourceBreakdown.online,
             inPerson: sourceBreakdown.inPerson,
             imageUrl: contestant.talentProfile.imageUrls?.[0] || null,
@@ -9826,7 +9837,10 @@ export async function registerRoutes(
       res.setHeader("Cache-Control", "no-store");
       res.json({
         competitionId: comp.id,
-        totalVotes: breakdown.total,
+        totalVotes: freeVotes + paidVotes,
+        freeVotes,
+        paidVotes,
+        freeVoteMultiplier,
         onlineVotes: breakdown.online,
         inPersonVotes: breakdown.inPerson,
         totalPoints,

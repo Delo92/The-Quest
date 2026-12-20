@@ -184,6 +184,9 @@ interface CompetitionTrackingResponse {
   competitionId: number;
   totalVotes: number;
   totalPoints: number;
+  freeVotes?: number;
+  paidVotes?: number;
+  freeVoteMultiplier?: number;
   onlineVotes: number;
   inPersonVotes: number;
   updatedAt: string;
@@ -869,6 +872,9 @@ export default function CompetitionDetailPage({ demoMode = false }: { demoMode?:
              contestants={trackingQuery.data?.contestants || []}
              totalVotes={trackingQuery.data?.totalVotes || 0}
              totalPoints={trackingQuery.data?.totalPoints || 0}
+             freeVotes={trackingQuery.data?.freeVotes}
+             paidVotes={trackingQuery.data?.paidVotes}
+             freeVoteMultiplier={trackingQuery.data?.freeVoteMultiplier}
              onlineVotes={trackingQuery.data?.onlineVotes || 0}
              inPersonVotes={trackingQuery.data?.inPersonVotes || 0}
              lastUpdated={trackingQuery.dataUpdatedAt ? new Date(trackingQuery.dataUpdatedAt) : null}
