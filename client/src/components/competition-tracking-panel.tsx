@@ -433,21 +433,15 @@ export default function CompetitionTrackingPanel({
                     )}
                   </div>
                 </div>
-                <div className="mt-7 grid grid-cols-2 gap-4 border-t border-white/10 pt-4">
-                  <div>
-                      <p className="text-xs uppercase tracking-[0.12em] text-white/75">Points</p>
-                     <p className="mt-1 font-mono text-xl tabular-nums text-white/90">{formatCount(leader.tournamentPoints)}</p>
-                  </div>
-                  <div>
-                      <p className="text-xs uppercase tracking-[0.12em] text-white/75">Daily votes</p>
-                     <p className="mt-1 font-mono text-xl tabular-nums text-white/90">{leader.freeVotes === undefined ? "—" : formatCount(leader.freeVotes)}</p>
-                   </div>
-                   <div>
-                      <p className="text-xs uppercase tracking-[0.12em] text-white/75">Point share</p>
-                    <p className="mt-1 font-mono text-xl tabular-nums text-[#db6d2f]">{formatPercent(leader.votePercentage)}</p>
-                  </div>
+                <div className="mt-7 border-t border-white/10 pt-4">
+                  <p className="text-xs uppercase tracking-[0.12em] text-white/75">Point share</p>
+                  <p className="mt-1 font-mono text-xl tabular-nums text-[#db6d2f]">{formatPercent(leader.votePercentage)}</p>
                 </div>
                 <div className="mt-4 border-t border-white/10 pt-4"><VoteMix free={leader.freeVotes} paid={leader.paidVotes} multiplier={freeVoteMultiplier} /></div>
+                <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-white/10 pt-4">
+                  <p className="text-xs uppercase tracking-[0.12em] text-white/75">Total points</p>
+                  <p className="font-mono text-xl tabular-nums text-white">{formatCount(leader.tournamentPoints)}</p>
+                </div>
               </div>
 
               <div className="border border-white/[0.1] bg-[#1b1a18] p-5 sm:p-6" data-testid="card-vote-sources">
