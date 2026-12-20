@@ -439,8 +439,8 @@ export default function CompetitionTrackingPanel({
                      <p className="mt-1 font-mono text-xl tabular-nums text-white/90">{formatCount(leader.tournamentPoints)}</p>
                   </div>
                   <div>
-                      <p className="text-xs uppercase tracking-[0.12em] text-white/75">Raw votes</p>
-                     <p className="mt-1 font-mono text-xl tabular-nums text-white/90">{formatCount(leader.voteCount)}</p>
+                      <p className="text-xs uppercase tracking-[0.12em] text-white/75">Daily votes</p>
+                     <p className="mt-1 font-mono text-xl tabular-nums text-white/90">{leader.freeVotes === undefined ? "—" : formatCount(leader.freeVotes)}</p>
                    </div>
                    <div>
                       <p className="text-xs uppercase tracking-[0.12em] text-white/75">Point share</p>
