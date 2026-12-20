@@ -9819,6 +9819,7 @@ export async function registerRoutes(
           const sourceBreakdown = await storage.getContestantVoteBreakdown(contestant.id, comp.id);
           return {
             contestantId: contestant.id,
+            profileSlug: slugifyWithId(contestant.talentProfile.stageName || contestant.talentProfile.displayName, contestant.talentProfile.id),
             displayName: contestant.talentProfile.displayName,
             stageName: contestant.talentProfile.stageName || null,
             contestantDivision: getContestantDivisionLabel(comp, contestant.contestantDivision),

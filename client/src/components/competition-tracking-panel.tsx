@@ -1,9 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Activity, BarChart3, Check, Clock3, Crown, RefreshCw, Trophy, Users, Wifi, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
 
 export interface CompetitionTrackingContestant {
   contestantId: number;
+  profileSlug?: string;
   displayName: string;
   stageName?: string | null;
   contestantDivision?: string | null;
@@ -433,9 +435,16 @@ export default function CompetitionTrackingPanel({
                     )}
                   </div>
                 </div>
-                <div className="mt-7 border-t border-white/10 pt-4">
-                  <p className="text-xs uppercase tracking-[0.12em] text-white/75">Point share</p>
-                  <p className="mt-1 font-mono text-xl tabular-nums text-[#db6d2f]">{formatPercent(leader.votePercentage)}</p>
+                <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.12em] text-white/75">Point share</p>
+                    <p className="mt-1 font-mono text-xl tabular-nums text-[#db6d2f]">{formatPercent(leader.votePercentage)}</p>
+                  </div>
+                  {leader.profileSlug && (
+                    <Link href={`/${leader.profileSlug}`} className="inline-flex min-h-10 items-center rounded-full border border-[#db6d2f]/60 px-3 text-center text-xs font-semibold text-[#edbd9f] hover:bg-[#db6d2f]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#db6d2f]">
+                      View full profile
+                    </Link>
+                  )}
                 </div>
                 <div className="mt-4 border-t border-white/10 pt-4"><VoteMix free={leader.freeVotes} paid={leader.paidVotes} multiplier={freeVoteMultiplier} /></div>
                 <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-white/10 pt-4">
