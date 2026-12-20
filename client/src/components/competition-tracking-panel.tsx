@@ -39,12 +39,21 @@ function formatCount(value: number) {
   return numberFormatter.format(Math.max(0, value));
 }
 
-function VoteMix({ free, paid }: { free?: number; paid?: number }) {
+function VoteMix({ free, paid, multiplier }: { free?: number; paid?: number; multiplier?: number }) {
   if (free === undefined || paid === undefined) return null;
   return (
-    <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/75">
-      <div className="flex items-baseline gap-1.5"><dt>Daily free votes</dt><dd className="font-mono tabular-nums text-white">{formatCount(free)}</dd></div>
-      <div className="flex items-baseline gap-1.5"><dt>Paid votes</dt><dd className="font-mono tabular-nums text-white">{formatCount(paid)}</dd></div>
+    <dl className="grid gap-x-4 gap-y-2 text-xs text-white/75 sm:grid-cols-2">
+      {([
+        ["Daily free votes", free, multiplier],
+        ["Donated votes", paid, 1],
+      ] as const).map(([label, count, weight]) => (
+        <div key={label} className="border-l border-white/15 pl-2">
+          <dt>{label}</dt>
+          <dd className="mt-1 tabular-nums text-white">
+            {formatCount(count)} votes{weight !== undefined && <>{' × '}{formatCount(weight)}{' = '}<strong className="text-[#edbd9f]">{formatCount(count * weight)} pts</strong></>}
+          </dd>
+        </div>
+      ))}
     </dl>
   );
 }
@@ -333,8 +342,8 @@ export default function CompetitionTrackingPanel({
 
               {freeVotes !== undefined && paidVotes !== undefined && (
                 <div className="mb-5 space-y-2 border-b border-white/10 pb-4">
-                  <VoteMix free={freeVotes} paid={paidVotes} />
-                  {freeVoteMultiplier !== undefined && <p className="text-xs text-white/75">Each daily free vote earns {formatCount(freeVoteMultiplier)} points. Each paid vote earns 1 point.</p>}
+                  {freeVoteMultiplier !== undefined && <p className="text-sm text-white/85">Rank is based on total points, not raw votes. Each daily free vote earns {formatCount(freeVoteMultiplier)} points; each donated vote earns 1 point.</p>}
+                  <VoteMix free={freeVotes} paid={paidVotes} multiplier={freeVoteMultiplier} />
                 </div>
               )}
               <div className="mb-4 flex items-center justify-between gap-4">
@@ -389,11 +398,11 @@ export default function CompetitionTrackingPanel({
                       </div>
                       <div className="text-right">
                         <p className="font-mono text-sm font-medium tabular-nums text-white/90">{formatCount(contestant.voteCount)}</p>
-                        <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-white/75">votes</p>
+                        <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-white/75">raw votes</p>
                         <p className="mt-1 text-[10px] text-[#db6d2f]" aria-label={`${formatPercent(percentage)} of points`}>{formatPercent(percentage)}</p>
                       </div>
                       <div className="col-span-4 pl-2 sm:col-start-2 sm:col-span-3 sm:pl-0">
-                        <VoteMix free={contestant.freeVotes} paid={contestant.paidVotes} />
+                        <VoteMix free={contestant.freeVotes} paid={contestant.paidVotes} multiplier={freeVoteMultiplier} />
                       </div>
                     </li>
                   );
@@ -430,7 +439,7 @@ export default function CompetitionTrackingPanel({
                      <p className="mt-1 font-mono text-xl tabular-nums text-white/90">{formatCount(leader.tournamentPoints)}</p>
                   </div>
                   <div>
-                      <p className="text-xs uppercase tracking-[0.12em] text-white/75">Votes</p>
+                      <p className="text-xs uppercase tracking-[0.12em] text-white/75">Raw votes</p>
                      <p className="mt-1 font-mono text-xl tabular-nums text-white/90">{formatCount(leader.voteCount)}</p>
                    </div>
                    <div>
@@ -438,7 +447,7 @@ export default function CompetitionTrackingPanel({
                     <p className="mt-1 font-mono text-xl tabular-nums text-[#db6d2f]">{formatPercent(leader.votePercentage)}</p>
                   </div>
                 </div>
-                <div className="mt-4 border-t border-white/10 pt-4"><VoteMix free={leader.freeVotes} paid={leader.paidVotes} /></div>
+                <div className="mt-4 border-t border-white/10 pt-4"><VoteMix free={leader.freeVotes} paid={leader.paidVotes} multiplier={freeVoteMultiplier} /></div>
               </div>
 
               <div className="border border-white/[0.1] bg-[#1b1a18] p-5 sm:p-6" data-testid="card-vote-sources">
