@@ -9861,14 +9861,19 @@ export async function registerRoutes(
       if (!comp) return res.status(404).json({ message: "Competition not found" });
       const effectiveStatus = getEffectiveCompetitionStatus(comp);
 
-      const contestantsData = await storage.getContestantsByCompetition(comp.id);
-      const totalVotes = await storage.getTotalVotesByCompetition(comp.id);
+      const [contestantsData, totalVotes, voteSplit] = await Promise.all([
+        storage.getContestantsByCompetition(comp.id),
+        storage.getTotalVotesByCompetition(comp.id),
+        firestoreVotes.getVoteSplitByCompetition(comp.id),
+      ]);
       const shareVideo = effectiveStatus === "draft"
         ? null
         : await getCompetitionShareVideo(comp, getPublicOrigin());
 
       const enrichedContestants = contestantsData.map((contestant) => ({
         ...contestant,
+        freeVotes: voteSplit.get(contestant.id)?.free ?? 0,
+        paidVotes: voteSplit.get(contestant.id)?.paid ?? 0,
         contestantDivision: getContestantDivisionLabel(comp, contestant.contestantDivision),
         voteCount: contestant.rawVoteCount,
         tournamentPoints: contestant.voteCount,
