@@ -386,7 +386,9 @@ export default function CompetitionDetailPage({ demoMode = false }: { demoMode?:
   const getContestantVoteCount = (contestant: ContestantWithProfile) => (
     selectedStage ? stageLeaderboard.get(contestant.id)?.totalVotes || 0 : contestant.voteCount
   );
-  const maxVotes = Math.max(...(competition.contestants?.map(getContestantVoteCount) || [1]), 1);
+  const getContestantRankScore = (contestant: ContestantWithProfile) =>
+    selectedStage ? getContestantVoteCount(contestant) : contestant.tournamentPoints ?? contestant.voteCount;
+  const maxRankScore = Math.max(...(competition.contestants?.map(getContestantRankScore) || [1]), 1);
   const schedule = getCompetitionSchedule(competition);
   const genericContestantFallback = getImage("talent_profile_fallback") || undefined;
   const competitionContestantFallback = competition.coverImage || genericContestantFallback;
@@ -398,9 +400,9 @@ export default function CompetitionDetailPage({ demoMode = false }: { demoMode?:
   const canVote = (selectedStage ? isStageVotingOpen(selectedStage) : isVotingOpen)
     && (!isInPersonOnlyEvent || isInPersonVoting);
   const sorted = [...(competition.contestants || [])].sort(
-    (a, b) => selectedStage
-      ? getContestantVoteCount(b) - getContestantVoteCount(a)
-      : (b.tournamentPoints ?? b.voteCount) - (a.tournamentPoints ?? a.voteCount)
+    (a, b) => getContestantRankScore(b) - getContestantRankScore(a)
+      || getContestantVoteCount(b) - getContestantVoteCount(a)
+      || (a.talentProfile.stageName || a.talentProfile.displayName).localeCompare(b.talentProfile.stageName || b.talentProfile.displayName)
   );
   const divisionOptions = competition.contestantDivisions || [];
   const hasDivisionFilters = divisionOptions.length > 1;
@@ -888,6 +890,7 @@ export default function CompetitionDetailPage({ demoMode = false }: { demoMode?:
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:hidden" data-testid="grid-contestants-compact">
              {visibleContestants.map((contestant, index) => {
               const voteCount = getContestantVoteCount(contestant);
+              const points = getContestantRankScore(contestant);
               const name = contestant.talentProfile.stageName || contestant.talentProfile.displayName;
                const globalRank = globalRankByContestantId.get(contestant.id) ?? index + 1;
                const rankColor = globalRank === 1 ? "text-yellow-400" : globalRank === 2 ? "text-gray-300" : globalRank === 3 ? "text-orange-400" : "";
@@ -926,7 +929,7 @@ export default function CompetitionDetailPage({ demoMode = false }: { demoMode?:
                     href={href}
                     className="group relative block aspect-[3/4] overflow-hidden rounded-lg border border-white/10 bg-[#101010] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                     style={{ outlineColor: accent }}
-                    aria-label={`View ${name}'s profile, ${voteCount} votes`}
+                    aria-label={`View ${name}'s profile, ${selectedStage ? `${voteCount} stage votes` : `${points} points, ${voteCount} raw votes`}`}
                   >
                     <FallbackImage
                       src={imageSrc}
@@ -953,7 +956,8 @@ export default function CompetitionDetailPage({ demoMode = false }: { demoMode?:
                         </p>
                       )}
                       <p className="line-clamp-2 text-xs font-semibold leading-tight text-white">{name}</p>
-                      <p className="mt-0.5 text-[11px] text-white/80">{voteCount} {selectedStage ? "stage votes" : "votes"}</p>
+                      <p className="mt-0.5 text-[11px] font-semibold tabular-nums text-white">{(selectedStage ? voteCount : points).toLocaleString()} {selectedStage ? "stage votes" : "points"}</p>
+                      {!selectedStage && <p className="text-[10px] tabular-nums text-white/80">{voteCount.toLocaleString()} raw votes</p>}
                     </div>
                     {rankColor && (
                       <span className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/75">
@@ -974,7 +978,8 @@ export default function CompetitionDetailPage({ demoMode = false }: { demoMode?:
             {visibleContestants.map((contestant, index) => {
                const globalRank = globalRankByContestantId.get(contestant.id) ?? index + 1;
                const voteCount = getContestantVoteCount(contestant);
-               const pct = maxVotes > 0 ? (voteCount / maxVotes) * 100 : 0;
+               const points = getContestantRankScore(contestant);
+               const pct = (points / maxRankScore) * 100;
               const rankIcon = globalRank === 1 ? <Crown className="h-4 w-4 text-yellow-400" /> : globalRank === 2 ? <Award className="h-4 w-4 text-gray-300" /> : globalRank === 3 ? <Award className="h-4 w-4 text-orange-400" /> : null;
               const videos = contestantVideos.get(contestant.id) || [];
                const primaryProfileImage = contestant.talentProfile.imageUrls?.[0];
@@ -1129,8 +1134,9 @@ export default function CompetitionDetailPage({ demoMode = false }: { demoMode?:
                       </h4>
                     </Link>
                     <div className="mb-3">
+                       {!selectedStage && <p className="font-semibold tabular-nums text-white">{points.toLocaleString()} points</p>}
                        <span className="text-sm text-white/65" data-testid={`text-votes-${contestant.id}`}>
-                        {voteCount} {selectedStage ? "stage votes" : "votes"}
+                        {voteCount.toLocaleString()} {selectedStage ? "stage votes" : "raw votes"}
                       </span>
                       {contestant.talentProfile.category && (
                         <>
@@ -1142,7 +1148,7 @@ export default function CompetitionDetailPage({ demoMode = false }: { demoMode?:
                       )}
                     </div>
 
-                     <div className="relative mb-4 h-1.5 overflow-hidden rounded-full bg-white/10">
+                     <div className="relative mb-4 h-1.5 overflow-hidden rounded-full bg-white/10" role="meter" aria-label={selectedStage ? "Stage votes relative to the stage leader" : "Points relative to the competition leader"} aria-valuemin={0} aria-valuemax={maxRankScore} aria-valuenow={points}>
                       <div
                          className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
                         style={{ width: `${pct}%`, backgroundColor: accent }}
