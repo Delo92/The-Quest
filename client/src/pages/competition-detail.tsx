@@ -887,6 +887,8 @@ export default function CompetitionDetailPage({ demoMode = false }: { demoMode?:
              freeVoteMultiplier={trackingQuery.data?.freeVoteMultiplier}
              onlineVotes={trackingQuery.data?.onlineVotes || 0}
              inPersonVotes={trackingQuery.data?.inPersonVotes || 0}
+             // Temporarily base the percentages on votes with a recorded source.
+             useRecordedSourceTotal={competitionSlug(competition) === "chronic-cuties-of-hawaii"}
              lastUpdated={trackingQuery.dataUpdatedAt ? new Date(trackingQuery.dataUpdatedAt) : null}
              isRefreshing={trackingQuery.isFetching}
              onRefresh={() => trackingQuery.refetch()}

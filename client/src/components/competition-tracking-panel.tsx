@@ -28,6 +28,7 @@ export interface CompetitionTrackingPanelProps {
   freeVoteMultiplier?: number;
   onlineVotes: number;
   inPersonVotes: number;
+  useRecordedSourceTotal?: boolean;
   lastUpdated?: Date | null;
   isRefreshing: boolean;
   onRefresh: () => void;
@@ -200,6 +201,7 @@ export default function CompetitionTrackingPanel({
   freeVoteMultiplier,
   onlineVotes,
   inPersonVotes,
+  useRecordedSourceTotal = false,
   lastUpdated,
   isRefreshing,
   onRefresh,
@@ -230,6 +232,7 @@ export default function CompetitionTrackingPanel({
     };
   });
   const sourceTotal = onlineVotes + inPersonVotes;
+  const sourcePercentageTotal = useRecordedSourceTotal ? sourceTotal : totalVotes;
   const freshnessLabel = isRefreshing ? "Refreshing standings" : getFreshnessLabel(lastUpdated);
 
   return (
@@ -466,8 +469,8 @@ export default function CompetitionTrackingPanel({
                   )}
                 </div>
                 <div className="space-y-6">
-                  <MetricBar label="Online" value={onlineVotes} total={totalVotes} icon={<Wifi className="h-3.5 w-3.5 text-[#db6d2f]" aria-hidden="true" />} />
-                  <MetricBar label="In person" value={inPersonVotes} total={totalVotes} icon={<Users className="h-3.5 w-3.5 text-[#db6d2f]" aria-hidden="true" />} />
+                  <MetricBar label="Online" value={onlineVotes} total={sourcePercentageTotal} icon={<Wifi className="h-3.5 w-3.5 text-[#db6d2f]" aria-hidden="true" />} />
+                  <MetricBar label="In person" value={inPersonVotes} total={sourcePercentageTotal} icon={<Users className="h-3.5 w-3.5 text-[#db6d2f]" aria-hidden="true" />} />
                 </div>
                 <div className="mt-6 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-4 sm:grid-cols-2" aria-label="Leaders by vote source">
                   {sourceLeaders.map((sourceLeader) => {
